@@ -1,7 +1,7 @@
 from PySide6.QtWidgets import (QApplication, QMainWindow, QPushButton, QFileDialog, QVBoxLayout,
                                QWidget, QGraphicsScene, QLineEdit, QLabel,
                                QTextEdit, QSizePolicy, QHBoxLayout, QGraphicsView, QSlider,
-                               QStatusBar, QDialog, QDoubleSpinBox, QAbstractSpinBox,
+                               QStatusBar, QDialog, QProgressDialog, QDoubleSpinBox, QAbstractSpinBox,
                                QListView, QTreeWidgetItem, QTableWidget, QHeaderView, QStackedWidget, QSpinBox, QComboBox,
                                QTableWidgetItem, QAbstractItemView, QMessageBox, QFrame, QDockWidget, QTabWidget, QStyle, QStyleOptionSlider, QStyleFactory,
                                QCheckBox)
@@ -76,9 +76,12 @@ from icescopy_image_edit import (
     qimage_to_grayscale_array,
 )
 from icescopy_plot import GrayscalePlotWidget
+from icescopy_finder_panel import FinderScrollArea, FreezeFindingPanel
+from icescopy_finder_preview import PreviewBatch, preview_context
+from icescopy_optical_onset import OpticalSettings
 from icescopy_inptk_panel import InptkPanel
 from icescopy_paths import preferences_read_path
-from icescopy_preferences import DEFAULT_PREFERENCE_VALUES, read_preference_values
+from icescopy_preferences import DEFAULT_PREFERENCE_VALUES, FINDER_METHODS, read_preference_values
 from icescopy_save_access import is_save_access_error, prompt_save_access
 from icescopy_version import __version__
 from icescopy_cell_controller import CellEditController
@@ -337,6 +340,9 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
         self.initData()
         self.initUI()
         self.set_preferences()
+        self.finder_panel = FreezeFindingPanel(self)
+        self.finder_panel.freeze_method_field.currentIndexChanged.connect(self.update_analysis_tooltip)
+        self.finder_area.setWidget(self.finder_panel)
         self.mark_session_clean()
 
     def set_preferences(self, preserve_session_tool_state=False):
@@ -403,6 +409,10 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
         self.radius_wheel_step = preferences.get('RadiusWheelStep', self.radius_wheel_step)
         self.grid_pitch_wheel_step = preferences.get('GridPitchWheelStep', self.grid_pitch_wheel_step)
         self.grid_tilt_wheel_step = preferences.get('GridTiltWheelStep', self.grid_tilt_wheel_step)
+        self.finder_defaults = preferences
+        self.freeze_finder_method = preferences["FreezeFinderMethod"]
+        self.optical_settings = OpticalSettings.from_preferences(preferences)
+        self.update_analysis_tooltip()
         self.freeze_finder_width = preferences.get('FreezeFinderWidth', self.freeze_finder_width)
         self.freeze_finder_prominence = preferences.get('FreezeFinderProminence', self.freeze_finder_prominence)
         self.freeze_finder_head_extend_points = int(
@@ -1601,6 +1611,7 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
         self.refresh_cells_panel()
 
     def handle_grayscale_plot_visibility_changed(self, visible):
+        self.update_analysis_tooltip()
         if not visible:
             return
         self.refresh_grayscale_plot()
@@ -1876,6 +1887,8 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
             self.image_edit_histogram_timer.stop()
         self.last_grayscale_output_path = None
         self.last_freeze_output_path = None
+        self.analysis_finder = None
+        self.selection_progress = None
         self.grayscale_results_headers = []
         self.grayscale_results_rows = []
         self.freeze_results_headers = []
@@ -2053,6 +2066,9 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
         self.imageNames = self.frame_source.names()
 
     def set_frame_source(self, frame_source, *, reset_frame_ids=True):
+        self.preview_batch = None
+        if getattr(self, "finder_panel", None) is not None:
+            self.finder_panel.cancel_previews()
         old_frame_source = getattr(self, "frame_source", None)
         self.stop_video_preview_decoder()
         self.frame_source = frame_source or ImageSequenceFrameSource([])
@@ -3519,6 +3535,7 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
         file_menu.addAction(self.sort_images_action)
 
         analysis_menu.addAction(self.run_analysis_action)
+        analysis_menu.addAction("Freeze Finding…", self.show_freeze_finding)
         analysis_menu.addSeparator()
         self.droplet_tools.install_menu(analysis_menu)
         analysis_menu.addSeparator()
@@ -3817,7 +3834,9 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
         self.data_table = QTableWidget()
         self.freeze_table = QTableWidget()
         self.freeze_count_timeseries_table = QTableWidget()
+        self.finder_panel = None
         self.grayscale_plot_widget = GrayscalePlotWidget(self)
+        self.finder_area = FinderScrollArea()
         self.setup_table_widget(self.data_table)
         self.setup_table_widget(self.freeze_table)
         self.setup_table_widget(self.freeze_count_timeseries_table)
@@ -3860,7 +3879,7 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
         self.sample_catalog_dock = self.create_dock_widget("Sample Catalog", self.sample_catalog_widget, "sampleCatalogDock")
         self.cells_dock = self.create_dock_widget("Cells", self.cells_panel_widget, "cellsDock")
         self.grayscale_dock = None
-        self.grayscale_plot_dock = self.create_dock_widget("Grayscale Plot", self.grayscale_plot_widget, "grayscalePlotDock")
+        self.grayscale_plot_dock = self.create_dock_widget("Freeze Finding", self.finder_area, "grayscalePlotDock")
         self.results_tables_dock = self.create_dock_widget("Results Tables", self.results_table_tabs, "resultsTablesDock")
         self.inptk_panel = InptkPanel(self)
         self.freeze_dock = None
@@ -5449,6 +5468,8 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
         plot_widget = getattr(self, "grayscale_plot_widget", None)
         if refresh_plot and callable(plot_is_visible) and plot_is_visible() and plot_widget is not None:
             plot_widget.update_freeze_rows(self.freeze_results_rows)
+            if getattr(self, "finder_panel", None) is not None and self.finder_panel.isVisible():
+                self.finder_panel.refresh_context()
         self.update_cursor_record_edit_state(selected_items=selected_items)
 
     def update_freeze_count_timeseries_table(self):
@@ -5746,6 +5767,7 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
         )
         self.last_grayscale_output_path = None
         self.last_freeze_output_path = None
+        self.analysis_finder = None
         self.grayscale_results_headers = []
         self.grayscale_results_rows = []
         self.freeze_results_headers = []
@@ -5756,39 +5778,20 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
         if had_results and reason:
             self.log(f"Analysis cleared: {reason}. Run Analysis again.")
 
-    def get_plot_target_cell_ids(self):
-        selected_cell_ids = [item.cell_id for item in self.get_selected_cell_items()]
-        if selected_cell_ids:
-            return sorted(set(selected_cell_ids))
-
-        edit_target_numbers = [item.cell_id for item in self.get_edit_target_items()]
-        if edit_target_numbers:
-            return sorted(set(edit_target_numbers))
-
-        return []
+    def freeze_plot_style(self):
+        return dict(
+            timeseries_palette=self.timeseries_palette,
+            timeseries_line_width=self.timeseries_line_width,
+            convolution_line_width=self.timeseries_convolution_line_width,
+            freeze_line_color=self.get_qcolor(self.timeseries_freeze_line_color).getRgb(),
+            freeze_line_width=self.timeseries_freeze_line_width,
+            current_frame_color=self.get_qcolor(self.timeseries_current_frame_color).getRgb(),
+            current_frame_width=self.timeseries_current_frame_line_width,
+        )
 
     def refresh_grayscale_plot(self):
-        if not hasattr(self, "grayscale_plot_widget"):
-            return
-        self.grayscale_plot_widget.update_plot_data(
-            self.grayscale_results_headers,
-            self.grayscale_results_rows,
-            self.freeze_results_rows,
-            self.get_plot_target_cell_ids(),
-            self.get_plot_current_image_index(),
-            self.freeze_finder_head_extend_points,
-            self.freeze_finder_tail_extend_points,
-            self.convolution_half_window_points,
-            self.convolution_ramp_points,
-            self.timeseries_palette,
-            self.timeseries_line_width,
-            self.timeseries_convolution_line_width,
-            self.get_qcolor(self.timeseries_freeze_line_color).getRgb(),
-            self.timeseries_freeze_line_width,
-            self.get_qcolor(self.timeseries_current_frame_color).getRgb(),
-            self.timeseries_current_frame_line_width,
-            current_image_name=None if self.is_video_source() else self.get_plot_current_image_name(),
-        )
+        if getattr(self, "finder_panel", None) is not None and self.grayscale_plot_is_visible():
+            self.finder_panel.refresh_context()
 
     def grayscale_plot_is_visible(self):
         plot_widget = getattr(self, "grayscale_plot_widget", None)
@@ -5807,26 +5810,14 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
             return
         if not self.grayscale_plot_is_visible():
             return
-        current_image_name = None if self.is_video_source() else self.get_plot_current_image_name()
-        self.grayscale_plot_widget.set_current_image_index(
-            self.get_plot_current_image_index(),
-            current_image_name,
-            force=force,
-        )
+        if self.finder_panel is not None:
+            self.finder_panel.finder_preview.set_current_frame(self.get_plot_current_image_index(), force=force)
 
     def get_plot_current_image_index(self):
         if self.pending_preview_image_index is not None:
             return self.pending_preview_image_index
         if self.has_frames() and (0 <= self.image_index < self.frame_count()):
             return self.image_index
-        return None
-
-    def get_plot_current_image_name(self):
-        current_index = self.get_plot_current_image_index()
-        if current_index is None:
-            return None
-        if 0 <= int(current_index) < self.frame_count():
-            return self.frame_name(int(current_index))
         return None
 
     def capture_session_state(self):
@@ -5866,6 +5857,7 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
             "last_standard_temperature_generated_start_text": self.last_standard_temperature_generated_start_text,
             "last_standard_temperature_frame_interval_seconds": self.last_standard_temperature_frame_interval_seconds,
             "last_standard_temperature_temperature_unit": self.last_standard_temperature_temperature_unit,
+            "analysis_finder": getattr(self, "analysis_finder", None),
             "grayscale_results_headers": self.grayscale_results_headers.copy(),
             "grayscale_results_rows": copy.deepcopy(self.grayscale_results_rows),
             "freeze_results_headers": self.freeze_results_headers.copy(),
@@ -5912,6 +5904,7 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
             state.update({
                 "last_grayscale_output_path": self.last_grayscale_output_path,
                 "last_freeze_output_path": self.last_freeze_output_path,
+                "analysis_finder": getattr(self, "analysis_finder", None),
                 "grayscale_results_headers": self.grayscale_results_headers.copy(),
                 "grayscale_results_rows": copy.deepcopy(self.grayscale_results_rows),
                 "freeze_results_headers": self.freeze_results_headers.copy(),
@@ -5940,6 +5933,7 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
             "last_standard_temperature_generated_start_text": self.last_standard_temperature_generated_start_text,
             "last_standard_temperature_frame_interval_seconds": self.last_standard_temperature_frame_interval_seconds,
             "last_standard_temperature_temperature_unit": self.last_standard_temperature_temperature_unit,
+            "analysis_finder": getattr(self, "analysis_finder", None),
             "grayscale_results_headers": self.grayscale_results_headers.copy(),
             "grayscale_results_rows": copy.deepcopy(self.grayscale_results_rows),
             "freeze_results_headers": self.freeze_results_headers.copy(),
@@ -6025,6 +6019,7 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
             "last_standard_temperature_generated_start_text": self.last_standard_temperature_generated_start_text,
             "last_standard_temperature_frame_interval_seconds": self.last_standard_temperature_frame_interval_seconds,
             "last_standard_temperature_temperature_unit": self.last_standard_temperature_temperature_unit,
+            "analysis_finder": getattr(self, "analysis_finder", None),
             "grayscale_results_headers": self.grayscale_results_headers.copy(),
             "grayscale_results_rows": copy.deepcopy(self.grayscale_results_rows),
             "freeze_results_headers": self.freeze_results_headers.copy(),
@@ -6061,6 +6056,7 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
             "sort_mode": self.sort_mode,
             "last_grayscale_output_path": self.last_grayscale_output_path,
             "last_freeze_output_path": self.last_freeze_output_path,
+            "analysis_finder": getattr(self, "analysis_finder", None),
             "grayscale_results_headers": self.grayscale_results_headers.copy(),
             "grayscale_results_rows": copy.deepcopy(self.grayscale_results_rows),
             "freeze_results_headers": self.freeze_results_headers.copy(),
@@ -6210,6 +6206,7 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
             self.last_standard_temperature_generated_start_text = state.get("last_standard_temperature_generated_start_text", "")
             self.last_standard_temperature_frame_interval_seconds = state.get("last_standard_temperature_frame_interval_seconds", 1.0)
             self.last_standard_temperature_temperature_unit = state.get("last_standard_temperature_temperature_unit", TEMPERATURE_UNIT_CELSIUS)
+            self.analysis_finder = state.get("analysis_finder")
             self.grayscale_results_headers = state.get("grayscale_results_headers", []).copy()
             self.grayscale_results_rows = copy.deepcopy(state.get("grayscale_results_rows", []))
             self.freeze_results_headers = state.get("freeze_results_headers", []).copy()
@@ -6349,6 +6346,7 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
             )
             self.last_grayscale_output_path = state.get("last_grayscale_output_path")
             self.last_freeze_output_path = state.get("last_freeze_output_path")
+            self.analysis_finder = state.get("analysis_finder")
             self.grayscale_results_headers = state.get("grayscale_results_headers", []).copy()
             self.grayscale_results_rows = copy.deepcopy(state.get("grayscale_results_rows", []))
             self.freeze_results_headers = state.get("freeze_results_headers", []).copy()
@@ -6513,6 +6511,7 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
             self.last_standard_temperature_frame_interval_seconds = state.get("last_standard_temperature_frame_interval_seconds", 1.0)
             self.last_standard_temperature_temperature_unit = state.get("last_standard_temperature_temperature_unit", TEMPERATURE_UNIT_CELSIUS)
             self.apply_tool_settings(state.get("tool_settings", self.default_tool_settings()))
+            self.analysis_finder = state.get("analysis_finder")
             self.grayscale_results_headers = state["grayscale_results_headers"].copy()
             self.grayscale_results_rows = copy.deepcopy(state["grayscale_results_rows"])
             self.freeze_results_headers = state["freeze_results_headers"].copy()
@@ -6733,6 +6732,7 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
             if has_analysis_payload:
                 self.last_grayscale_output_path = state.get("last_grayscale_output_path", self.last_grayscale_output_path)
                 self.last_freeze_output_path = state.get("last_freeze_output_path", self.last_freeze_output_path)
+                self.analysis_finder = state.get("analysis_finder")
                 self.grayscale_results_headers = state.get("grayscale_results_headers", self.grayscale_results_headers).copy()
                 self.grayscale_results_rows = copy.deepcopy(state.get("grayscale_results_rows", self.grayscale_results_rows))
                 self.freeze_results_headers = state.get("freeze_results_headers", self.freeze_results_headers).copy()
@@ -6912,6 +6912,7 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
             self.last_standard_temperature_generated_start_text = state.get("last_standard_temperature_generated_start_text", "")
             self.last_standard_temperature_frame_interval_seconds = state.get("last_standard_temperature_frame_interval_seconds", 1.0)
             self.last_standard_temperature_temperature_unit = state.get("last_standard_temperature_temperature_unit", TEMPERATURE_UNIT_CELSIUS)
+            self.analysis_finder = state.get("analysis_finder")
             self.grayscale_results_headers = state.get("grayscale_results_headers", []).copy()
             self.grayscale_results_rows = copy.deepcopy(state.get("grayscale_results_rows", []))
             self.freeze_results_headers = state.get("freeze_results_headers", []).copy()
@@ -6984,6 +6985,8 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
             plot_widget = getattr(self, "grayscale_plot_widget", None)
             if callable(plot_is_visible) and plot_is_visible() and plot_widget is not None:
                 plot_widget.update_freeze_rows(self.freeze_results_rows)
+                if getattr(self, "finder_panel", None) is not None and self.finder_panel.isVisible():
+                    self.finder_panel.refresh_context()
             self.refresh_cursor_selection_info(selected_items=selected_items)
             self.update_cursor_record_edit_state(selected_items=selected_items)
             self.update_session_actions_state()
@@ -8530,6 +8533,23 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
     def showPreferencesDialog(self):
         dlg = PreferencesDialog(self)
         dlg.exec()
+
+    def update_analysis_tooltip(self):
+        panel = getattr(self, "finder_panel", None)
+        if panel is not None and panel.isVisible():
+            label = panel.freeze_method_field.currentText()
+            self.run_analysis_action.setToolTip(f"Run all circles — {label} (tuned settings)")
+        else:
+            label = FINDER_METHODS[self.freeze_finder_method]
+            self.run_analysis_action.setToolTip(f"Run Analysis — {label} (defaults)")
+
+    def show_freeze_finding(self):
+        opening = not self.grayscale_plot_dock.isVisible()
+        self.show_dock_widget(self.grayscale_plot_dock)
+        self.finder_panel.refresh_context()
+        self.update_grayscale_plot_current_frame(force=True)
+        if opening and not self.grayscale_plot_dock.isFloating():
+            self.resizeDocks([self.grayscale_plot_dock], [392], Qt.Vertical)
 
     def zoom_slider_set_maximum(self):
         #set max zoom value so at max zoom each step is about 10 pixel
@@ -10779,9 +10799,47 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
     def frame_count_from_ranges(frame_ranges):
         return frame_count_from_ranges(frame_ranges)
 
-    def outputData(self):
+    def create_analysis_worker(self, list_of_cell_items, analysis_frame_ranges, finder=None):
+        if finder is None:
+            optical = self.optical_settings if self.freeze_finder_method == "optical" else None
+            parameters = {}
+        else:
+            optical = finder.optical_settings() if finder.freeze_method_field.currentData() == "optical" else None
+            parameters = finder.grayscale_parameters()
+        return Image_analysis_thread(
+            None,
+            self.imagePaths.copy(),
+            self.imageNames.copy(),
+            list_of_cell_items,
+            image_edit_exposure=self.image_edit_exposure,
+            image_edit_contrast=self.image_edit_contrast,
+            image_edit_uniform_exposure_offsets=copy.deepcopy(getattr(self, "image_edit_uniform_exposure_offsets", {})),
+            image_edit_crop_state=self.current_image_edit_crop_state(),
+            freeze_finder_width=parameters.get("width", self.freeze_finder_width),
+            freeze_finder_prominence=parameters.get("prominence", self.freeze_finder_prominence),
+            freeze_finder_head_extend_points=parameters.get("head_extend_points", self.freeze_finder_head_extend_points),
+            freeze_finder_tail_extend_points=parameters.get("tail_extend_points", self.freeze_finder_tail_extend_points),
+            convolution_half_window_points=parameters.get("convolution_half_window_points", self.convolution_half_window_points),
+            convolution_ramp_points=parameters.get("convolution_ramp_points", self.convolution_ramp_points),
+            freeze_finder_detect_brightening=parameters.get("detect_brightening", self.freeze_finder_detect_brightening),
+            onset_mode=parameters.get("onset_mode", self.finder_defaults["FreezeFinderOnsetMode"]),
+            onset_percent=parameters.get("onset_percent", self.finder_defaults["FreezeFinderOnsetPercent"]),
+            optical_settings=optical,
+            video_grayscale_mode=self.video_grayscale_mode,
+            frame_source=self.active_frame_source(),
+            analysis_frame_ranges=analysis_frame_ranges,
+        )
+
+    def outputData(self, *, selected_only=False):
+        if self.output_state:
+            return
         if not self.has_frames():
             self.log("No images loaded")
+            return
+
+        targets = set(self.cell_controller.selected_scene_cell_ids()) if selected_only else None
+        if selected_only and not targets:
+            self.log("Select one or more circles to run freeze finding on the selection.")
             return
 
         analysis_frame_ranges = self.analysis_frame_ranges()
@@ -10795,31 +10853,24 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
 
         self.pending_analysis_before_state = None
         try:
+            list_of_cell_items = self.out_put_interpolation(analysis_frame_ranges, targets)
+            if not any(list_of_cell_items):
+                self.log("No selected circles in the analysis windows." if selected_only else
+                         "Draw a circle in an analysis window before running freeze finding.")
+                return
             self.pending_analysis_before_state = self.capture_data_state()
             self.analysis_progress_start_index = int(getattr(self, "last_committed_image_index", self.image_index))
             self.analysis_progress_navigation_suppressed = True
-            self.log("Start analyzing")
-            list_of_cell_items = self.out_put_interpolation(analysis_frame_ranges)
-            self.worker = Image_analysis_thread(
-                None,
-                self.imagePaths.copy(),
-                self.imageNames.copy(),
-                list_of_cell_items,
-                image_edit_exposure=self.image_edit_exposure,
-                image_edit_contrast=self.image_edit_contrast,
-                image_edit_uniform_exposure_offsets=copy.deepcopy(getattr(self, "image_edit_uniform_exposure_offsets", {})),
-                image_edit_crop_state=self.current_image_edit_crop_state(),
-                freeze_finder_width=self.freeze_finder_width,
-                freeze_finder_prominence=self.freeze_finder_prominence,
-                freeze_finder_head_extend_points=self.freeze_finder_head_extend_points,
-                freeze_finder_tail_extend_points=self.freeze_finder_tail_extend_points,
-                convolution_half_window_points=self.convolution_half_window_points,
-                convolution_ramp_points=self.convolution_ramp_points,
-                freeze_finder_detect_brightening=self.freeze_finder_detect_brightening,
-                video_grayscale_mode=self.video_grayscale_mode,
-                frame_source=self.active_frame_source(),
-                analysis_frame_ranges=analysis_frame_ranges,
-            )
+            finder = self.finder_panel if self.finder_panel is not None and self.finder_panel.isVisible() else None
+            if self.finder_panel is not None:
+                self.finder_panel.cancel_previews()
+            self.worker = self.create_analysis_worker(list_of_cell_items, analysis_frame_ranges, finder)
+            if selected_only:
+                self.worker.previous_results = self.pending_analysis_before_state
+                self.log("Run selected circles: " + ", ".join(map(str, sorted(targets))))
+            elif self.worker.optical_settings is not None:
+                self.worker.preview_batch = PreviewBatch(preview_context(self), self.worker.optical_settings)
+            self.log("Start analyzing with " + FINDER_METHODS["optical" if self.worker.optical_settings else "grayscale"])
         except Exception as err:
             details = traceback.format_exc()
             self.pending_analysis_before_state = None
@@ -10830,10 +10881,12 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
             self.show_analysis_failure_dialog(str(err), details)
             return
 
-        self.worker.analysis_done.connect(self.onAnalysisDone)
+        if not selected_only:
+            self.worker.analysis_done.connect(self.onAnalysisDone)
         self.worker.finished.connect(self.onThreadFinished)
         self.updateButtonStates()
-        self.zoom_slider.setValue(1)
+        if not selected_only:
+            self.zoom_slider.setValue(1)
         
         self.reset_cursor_tool(True)
         self.select_tool_action.setEnabled(False)
@@ -10844,10 +10897,21 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
         self.new_session_action.setEnabled(False)
 
         self.image_slider.setEnabled(False)
-        self.image_slider.setValue(0)
+        if not selected_only:
+            self.image_slider.setValue(0)
         self.timer = time.time()
         self.output_state = True
+        if self.finder_panel is not None:
+            self.finder_panel.setEnabled(False)
         self.update_session_actions_state()
+        if selected_only:
+            count = len(targets)
+            title = f"Analyzing {count} selected circle" + ("s" if count != 1 else "") + "…"
+            self.selection_progress = QProgressDialog(title, "Cancel", 0, 0, self)
+            self.selection_progress.setWindowTitle("Freeze Finding")
+            self.selection_progress.setWindowModality(Qt.WindowModal)
+            self.selection_progress.canceled.connect(self.worker.requestInterruption)
+            self.selection_progress.show()
         try:
             self.worker.start()
         except Exception as err:
@@ -10863,14 +10927,17 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
             self.show_analysis_failure_dialog(str(err), details)
             worker.deleteLater()
 
-    def out_put_interpolation(self, analysis_frame_ranges=None):
+    def out_put_interpolation(self, analysis_frame_ranges=None, targets=None):
         frame_count = self.frame_count()
         list_of_cell_items = [[] for _ in range(frame_count)]
         frame_ranges = analysis_frame_ranges or [(0, frame_count - 1)]
         for start, end in frame_ranges:
             for an_image_index in range(int(start), int(end) + 1):
                 if 0 <= an_image_index < frame_count:
-                    list_of_cell_items[an_image_index] = self.keyframe_interpolation(an_image_index)
+                    items = self.keyframe_interpolation(an_image_index)
+                    if targets is not None:
+                        items = [item for item in items if int(item.cell_id) in targets]
+                    list_of_cell_items[an_image_index] = items
         
         return list_of_cell_items
             
@@ -10892,6 +10959,12 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
         dialog.exec()
 
     def restore_analysis_controls(self):
+        if self.selection_progress is not None:
+            self.selection_progress.hide()
+            self.selection_progress.deleteLater()
+            self.selection_progress = None
+        if self.finder_panel is not None:
+            self.finder_panel.setEnabled(True)
         self.timer = None
         self.output_state = False
         self.image_slider.setEnabled(self.has_frames())
@@ -10916,7 +10989,9 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
         endTime = time.time()
         elapsed_time = endTime - self.timer if self.timer is not None else 0.0
         analysis_error = getattr(worker, "analysis_error", None)
-        if analysis_error is not None:
+        progress = getattr(self, "selection_progress", None)
+        cancelled = progress is not None and progress.wasCanceled()
+        if analysis_error is not None or cancelled:
             self.pending_analysis_progress_index = None
             start_frame = self.analysis_progress_start_index
             if (
@@ -10928,6 +11003,11 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
             self.analysis_progress_navigation_suppressed = False
             self.analysis_progress_start_index = None
             self.restore_analysis_controls()
+            if cancelled and analysis_error is None:
+                self.log("Selected run cancelled. Freeze marks are unchanged.")
+                worker.deleteLater()
+                self.worker = None
+                return
             error_message = str(analysis_error).strip() or type(analysis_error).__name__
             self.log(f"Analysis failed: {error_message}")
             self.log(f"Time used before failure: {elapsed_time:.3f} seconds")
@@ -10963,7 +11043,7 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
                 f"frames={frames_analyzed}/{frame_count}, "
                 f"cells={cell_count}, "
                 f"decode+gray={float(timing.get('decode_gray_seconds', 0.0)):.3f}s, "
-                f"ROI mean={float(timing.get('grayscale_mean_seconds', 0.0)):.3f}s, "
+                f"circle measurements={float(timing.get('grayscale_mean_seconds', 0.0)):.3f}s, "
                 f"freeze finder={float(timing.get('freeze_finder_seconds', 0.0)):.3f}s, "
                 f"result tables={float(timing.get('result_build_seconds', 0.0)):.3f}s"
             )
@@ -10978,7 +11058,10 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
             )
         self.last_grayscale_output_path = getattr(worker, 'filePath', None)
         self.last_freeze_output_path = getattr(worker, 'freeze_output_path', None)
+        if getattr(worker, "preview_batch", None) is not None:
+            self.preview_batch = worker.preview_batch
         self.restore_analysis_controls()
+        self.analysis_finder = getattr(worker, "analysis_finder", None)
         self.grayscale_results_headers = getattr(worker, 'grayscale_result_headers', [])
         self.grayscale_results_rows = getattr(worker, 'grayscale_result_rows', [])
         self.freeze_results_headers = getattr(worker, 'freeze_result_headers', [])
@@ -10988,9 +11071,12 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
         if self.grayscale_results_headers or self.freeze_results_headers:
             if hasattr(self, "results_table_tabs"):
                 self.results_table_tabs.setCurrentIndex(0 if self.grayscale_results_headers else 1)
-            self.show_dock_widget(self.results_tables_dock)
+            if not self.grayscale_results_rows:
+                self.show_dock_widget(self.results_tables_dock)
+            elif self.results_tables_dock.isHidden():
+                self.results_tables_dock.show()
         if self.grayscale_results_rows:
-            self.show_dock_widget(self.grayscale_plot_dock)
+            self.show_freeze_finding()
         final_frame = int(getattr(self, "last_committed_image_index", self.image_index))
         start_frame = self.analysis_progress_start_index
         self.analysis_progress_navigation_suppressed = False
@@ -11004,7 +11090,8 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
             self.log(f"Change Frame: {int(start_frame)} -> {final_frame}")
             self.push_navigation_history("Change Frame", int(start_frame), final_frame)
         if before_state is not None:
-            self.push_data_history("Run Analysis", before_state)
+            action = "Run Selected Circles" if worker.previous_results is not None else "Run Analysis"
+            self.push_data_history(action, before_state)
         worker.deleteLater()
         self.worker = None
 
@@ -11307,6 +11394,12 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
         self.zoom_slider_set_maximum()
 
     def closeEvent(self, event):
+        panel = getattr(self, "finder_panel", None)
+        if panel is not None and panel.preview_job is not None:
+            panel.close_after_preview = True
+            panel.cancel_previews()
+            event.ignore()
+            return
         if self.droplet_tools.is_running():
             self.droplet_tools.cancel_detection()
             QMessageBox.information(

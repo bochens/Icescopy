@@ -19,13 +19,13 @@ Use **File → Edit Session Metadata...** to edit the project, user, institution
 | --- | --- |
 | Image/video paths, source description, frame order, and current frame | Original images and videos |
 | Cell IDs, geometry, sample assignments, and keyframes | Original temperature and calibration files |
-| Analysis start/end markers and freeze events | Global analysis/detection Preferences used to produce those events |
+| Analysis start/end markers, freeze events and detector settings from completed runs in 2.7.0 | Defaults in Preferences and unapplied tuning changes |
 | Sample values and that session's field definitions | User-interface defaults in your account's Preferences |
 | Image-edit state and cell/grid tool settings | External CSV exports |
 | Available measurement, event, and count tables | External analysis scripts or calculations |
 | Session metadata, remembered import options/paths, and console history | A complete portable copy of every input and dependency |
 
-A session does **not** embed the media or original temperature files. It can retain imported tables without making the input files available for another import. It also does not replace a record of global freeze-finding settings. Retain the application version, those settings, original inputs, and temperature-import choices when documenting an analysis.
+A session does **not** embed the media or original temperature files. It can retain imported tables without making the input files available for another import. Older sessions may lack detection settings. Retain the application version, original inputs, settings and temperature-import choices when documenting an analysis.
 
 ## Preserve alternative analyses
 

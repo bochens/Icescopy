@@ -12,10 +12,15 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from PySide6.QtCore import Qt
+import numpy as np
+import pyqtgraph as pg
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QLineEdit
+from PySide6.QtWidgets import QApplication, QComboBox, QDialog, QDialogButtonBox, QLineEdit, QSlider, QSpinBox
 from Icescopy import IceScopy
 from icescopy_aux import PreferencesDialog
+from icescopy_finder_panel import FreezeFindingPanel
+from icescopy_plot import GrayscalePlotWidget
+from icescopy_frame_source import ImageSequenceFrameSource
 from icescopy_paths import user_preferences_path
 from icescopy_sample_metadata import default_sample_metadata_schema, sample_metadata_schema_from_xml
 
@@ -127,6 +132,271 @@ class PreferencesDialogTests(unittest.TestCase):
                 self.assertEqual(reopened.maximum_zoom_field.value(), zoom)
                 self.assertEqual(reopened.freeze_finder_prominence_field.value(), prominence)
         self.window.set_preferences.assert_called_with(preserve_session_tool_state=True)
+
+    def test_finder_controls_work_without_images_or_a_selection(self):
+        dialog = self.dialog(4)
+        self.assertFalse(hasattr(dialog, "finder_preview"))
+        self.assertEqual(dialog.freeze_method_field.currentData(), "grayscale")
+        self.assertEqual(dialog.brightness_change.currentText(), "Darker")
+        dialog.brightness_change.setCurrentIndex(1)
+        dialog.freeze_finder_width_field.setValue(7.5)
+        dialog.freeze_method_field.setCurrentIndex(1)
+        self.assertTrue(dialog.optical_group.isVisible())
+        self.assertFalse(dialog.grayscale_group.isVisible())
+        dialog.optical_fields["OpticalThreshold"].setValue(2.5)
+        dialog.reset_finder_button.click()
+        self.assertEqual(dialog.optical_fields["OpticalThreshold"].value(), 0.8)
+        dialog.optical_fields["OpticalThreshold"].setValue(1.25)
+        dialog.optical_fields["OpticalHistoryFrames"].setValue(7)
+        dialog.optical_fields["OpticalResetFrames"].setValue(20)
+        dialog.save_preferences()
+        reopened = self.dialog(4)
+        self.assertEqual(reopened.freeze_method_field.currentData(), "optical")
+        self.assertEqual(reopened.optical_fields["OpticalThreshold"].value(), 1.25)
+        self.assertEqual(reopened.optical_fields["OpticalHistoryFrames"].value(), 7)
+        self.assertEqual(reopened.optical_fields["OpticalResetFrames"].value(), 20)
+        reopened.freeze_method_field.setCurrentIndex(0)
+        self.assertTrue(reopened.grayscale_group.isVisible())
+        self.assertFalse(reopened.optical_group.isVisible())
+        self.assertEqual(reopened.freeze_finder_width_field.value(), 7.5)
+        self.assertEqual(reopened.brightness_change.currentText(), "Brighter")
+        self.assertTrue(reopened.brightness_change.currentData())
+
+    def test_grayscale_refinement_defaults_round_trip_and_reset(self):
+        dialog = self.dialog(4)
+        self.assertEqual(dialog.onset_mode_field.currentText(), "Automatic")
+        self.assertFalse(dialog.onset_percent_field.isVisible())
+        dialog.set_onset_mode("relative")
+        self.assertTrue(dialog.onset_percent_field.isVisible())
+        dialog.onset_percent_field.setValue(25)
+        dialog.save_preferences()
+        reopened = self.dialog(4)
+        self.assertEqual(reopened.onset_mode_field.currentData(), "relative")
+        self.assertEqual(reopened.onset_percent_field.value(), 25)
+        reopened.set_onset_mode("off")
+        self.assertFalse(reopened.onset_percent_field.isVisible())
+        reopened.save_preferences()
+        off = self.dialog(4)
+        self.assertEqual(off.onset_mode_field.currentData(), "off")
+        off.reset_finder_button.click()
+        self.assertEqual(off.onset_mode_field.currentData(), "auto")
+        self.assertEqual(off.onset_percent_field.value(), 50)
+
+    def test_one_background_pass_previews_all_cells_and_keeps_manual_marks(self):
+        reads = []
+
+        class Frames(ImageSequenceFrameSource):
+            def get_gray_array(self, index, grayscale_mode=None):
+                reads.append(index)
+                image = np.full((32, 32), 100, dtype=np.uint8)
+                if index >= 7:
+                    image[:, :16] -= 6
+                    image[:, 17:] += 6
+                return image
+
+        w = self.window
+        w.cell_items = [SimpleNamespace(cell_id=i, circle_pixel_positions=(x, 16), circle_positions=(x, 16),
+                                        circle_sizes=r) for i, x, r in [(9, 16, 10), (13, 4, 3)]]
+        selected = []
+        w.cell_controller = SimpleNamespace(selected_scene_cell_ids=lambda: selected)
+        w.grayscale_plot_widget = GrayscalePlotWidget()
+        w.image_slider = QSlider(Qt.Horizontal)
+        w.image_slider.setRange(0, 12)
+        w.image_slider.setTracking(False)
+        w.image_slider.setValue(7)
+        w.freeze_plot_style = lambda: {}
+        w.get_plot_current_image_index = lambda: 7
+        w.keyframe_interpolation = lambda t: w.cell_items
+        w.analysis_frame_ranges = lambda: [(0, 12)]
+        w.frame_count = lambda: 13
+        w.output_state = False
+        w.freeze_results_rows = [["cell_9", "11", "11.png"]]
+        w.imagePaths = w.imageNames = [f"{i}.png" for i in range(13)]
+        w.active_frame_source = lambda: Frames(w.imagePaths)
+        w.image_edit_contrast = w.image_edit_exposure = 0
+        w.current_image_edit_crop_state = lambda: {}
+        w.freeze_finder_width, w.freeze_finder_prominence = 5, 60
+        w.freeze_finder_head_extend_points = w.freeze_finder_tail_extend_points = 20
+        w.convolution_half_window_points, w.convolution_ramp_points = 10, 2
+        w.freeze_finder_detect_brightening = False
+        w.create_analysis_worker = lambda *args: IceScopy.create_analysis_worker(w, *args)
+        w.video_grayscale_mode = "luma"
+        w.outputData = Mock()
+        w.navigate_to_image = Mock()
+        w.finder_defaults = w.load_preferences_from_xml()
+        w.grayscale_results_rows, w.grayscale_results_headers = [], []
+        w.analysis_finder = None
+        dialog = FreezeFindingPanel(w)
+        dialog.resize(1400, 375)
+        self.addCleanup(dialog.deleteLater)
+        self.addCleanup(dialog.close)
+        dialog.show()
+        self.assertFalse(dialog.convolution_ramp_points_field.isVisible())
+        dialog.advanced_button.click()
+        self.assertTrue(dialog.convolution_ramp_points_field.isVisible())
+        dialog.freeze_method_field.setCurrentIndex(1)
+        self.assertIsInstance(dialog.freeze_method_field, QComboBox)
+        self.assertEqual(dialog.freeze_method_field.currentText(), "Frame differencing (spatial SD)")
+        self.assertIn("standard deviation", dialog.method_hint.text())
+        dialog.resize(620, 710)
+        self.assertFalse(dialog.method_hint.isVisible())
+        dialog.resize(1400, 375)
+        self.assertTrue(dialog.method_hint.isVisible())
+        self.assertFalse(dialog.selected_button.isEnabled())
+        self.assertFalse(any(b.isDefault() or b.autoDefault() for b in (dialog.run_button, dialog.selected_button)))
+        dialog.freeze_method_field.setCurrentIndex(0)
+        self.assertEqual(dialog.freeze_method_field.currentData(), "grayscale")
+        self.assertEqual(dialog.freeze_method_field.currentText(), "Mean grayscale convolution")
+        dialog.freeze_method_field.setCurrentIndex(1)
+        self.assertEqual(dialog.freeze_method_field.currentData(), "optical")
+        preview = dialog.finder_preview
+        self.assertFalse(preview.calculate.isVisible())
+        self.assertFalse(preview.selection)
+        selected[:] = [13]
+        dialog.refresh_context()
+        self.assertTrue(dialog.selected_button.isEnabled())
+        self.assertTrue(dialog.preview_timer.isActive())
+        dialog.prepare_previews()
+        job = dialog.preview_job
+        selected[:] = [9]
+        dialog.refresh_context()
+        self.assertIs(dialog.preview_job, job)
+        self.assertFalse(dialog.preview_cancelled)
+        self.assertTrue(job.wait(5000))
+        self.app.processEvents()
+        self.assertEqual(preview.selection, (9,))
+        self.assertEqual(preview.events, [7])
+        self.assertEqual(dialog.findChildren(pg.PlotWidget), [w.grayscale_plot_widget.plot_widget])
+        self.assertEqual(preview.plot.marked_frames, {11})
+        self.assertEqual(preview.plot.proposals, {9: [7]})
+        self.assertEqual(preview.current_frame, 7)
+        self.assertFalse(preview.findChildren(QSpinBox))
+        self.assertIn("Frames 7–9 above 0.80", preview.proposed_key.toolTip())
+        self.assertEqual(preview.summary.text(), "Cell 9")
+        self.assertEqual(preview.recorded_key.text(), "Recorded 11")
+        self.assertEqual(preview.proposed_key.text(), "Proposed 7")
+        self.assertEqual(preview.shift.text(), "4 frames earlier")
+
+        def visible_frames():
+            return {int(caption.text()): image for image, caption in preview.tiles if image.isVisible()}
+
+        def check_current(frame):
+            highlighted = [caption for image, caption in preview.tiles
+                           if image.isVisible() and image.accessibleDescription() == "Current frame"]
+            self.assertEqual([c.text() for c in highlighted], [str(frame)])
+            self.assertEqual(highlighted[0].grab().toImage().pixelColor(4, 4).name(), "#ffcc00")
+
+        self.app.processEvents()
+        wide = visible_frames()
+        self.assertGreater(len(wide), 7)
+        self.assertIn("Proposed onset", wide[7].accessibleName())
+        check_current(7)
+        self.assertIn(preview.preview_color, wide[7].styleSheet())
+        preview.set_current_frame(11)
+        check_current(11)
+        self.assertIn("dashed", wide[11].styleSheet())
+        preview.set_current_frame(7)
+        dialog.resize(620, 710)
+        self.app.processEvents()
+        narrow = visible_frames()
+        self.assertLess(len(narrow), len(wide))
+        self.assertEqual(list(narrow)[len(narrow) // 2], 7)
+        self.assertEqual(list(narrow), list(range(min(narrow), max(narrow) + 1)))
+        self.assertTrue(all(preview.strip.rect().contains(image.geometry()) for image in narrow.values()))
+        # Only the incoming frame needs a new difference image on a one-frame step.
+        with patch.object(preview.images, "pixmap", wraps=preview.images.pixmap) as pixmap:
+            preview.set_current_frame(8)
+            pixmap.assert_called_once_with(max(narrow) + 1)
+        check_current(8)
+        preview.set_current_frame(0)
+        check_current(0)
+        self.assertEqual(list(visible_frames()), list(range(len(narrow))))
+        preview.set_current_frame(12)
+        self.assertEqual(list(visible_frames()), list(range(13 - len(narrow), 13)))
+        preview.set_current_frame(7)
+        dialog.resize(1400, 375)
+        self.app.processEvents()
+        self.assertEqual(list(visible_frames()), list(wide))
+        w.navigate_to_image.assert_not_called()
+        colors = preview.images.pixmap(7).toImage()
+        left, right = colors.pixelColor(18, 35), colors.pixelColor(52, 35)
+        self.assertGreater(left.blue(), left.red())
+        self.assertGreater(right.red(), right.blue())
+        selected[:] = [13]
+        dialog.refresh_context()
+        self.assertEqual(preview.events, [])
+        self.assertIn("0.00", preview.scale.text())
+        self.assertIn("Spatial SD 0.000", visible_frames()[7].toolTip())
+        self.assertTrue(preview.strip.isVisible())
+        dialog.freeze_method_field.set_method("grayscale")
+        self.assertTrue(preview.panel.isVisible())
+        self.assertFalse(preview.strip.isVisible())
+        dialog.freeze_method_field.set_method("optical")
+        selected[:] = [9]
+        dialog.refresh_context()
+        self.assertEqual(preview.events, [7])
+        self.assertEqual(reads, list(range(13)))
+        self.assertFalse(dialog.preview_timer.isActive())
+        self.assertIsNone(dialog.preview_job)
+        preview.differences.trigger()
+        self.assertFalse(preview.strip.isVisible())
+        preview.differences.trigger()
+        self.assertTrue(preview.strip.isVisible())
+        visible_frames()[9].click()
+        self.assertEqual(preview.plot.current_frame_line.value(), 9)
+        w.navigate_to_image.assert_called_once_with(9)
+        preview.go_to_onset.click()
+        self.assertEqual(preview.current_frame, 7)
+        line = preview.plot.threshold_line
+        line.setValue(10)
+        line.sigPositionChangeFinished.emit(line)
+        self.assertEqual(preview.events, [])
+        self.assertNotIn("Proposed onset", visible_frames()[7].accessibleName())
+        dialog.reset_finder_button.click()
+        self.assertEqual(preview.events, [7])
+        dialog.optical_fields["OpticalSigmaPixels"].setValue(2)
+        self.assertTrue(preview.panel.isVisible())
+        self.assertFalse(preview.strip.isVisible())
+        self.assertIn("Mean grayscale", preview.chart.accessibleName())
+        self.assertTrue(dialog.preview_timer.isActive())
+        dialog.optical_fields["OpticalSigmaPixels"].setValue(1.6)
+        self.assertFalse(dialog.preview_timer.isActive())
+        self.assertEqual(preview.events, [7])
+        self.assertEqual(w.freeze_results_rows, [["cell_9", "11", "11.png"]])
+        self.assertEqual(w.finder_defaults["OpticalSigmaPixels"], 1.6)
+        w.outputData.assert_not_called()
+        selected[:] = [9, 13]
+        dialog.refresh_context()
+        self.assertEqual(preview.plot.proposals, {9: [7], 13: []})
+        self.assertEqual(preview.plot.cell_ids, [9, 13])
+        selected[:] = [9]
+        dialog.refresh_context()
+        self.assertEqual(preview.selection, (9,))
+        self.assertTrue(dialog.selected_button.isEnabled())
+        self.assertEqual(dialog.selected_button.text(), "Run on selected (1)")
+        self.assertIn("Cell 9", dialog.selected_button.toolTip())
+        selected.clear()
+        dialog.refresh_context()
+        self.assertFalse(preview.selection)
+        self.assertTrue(dialog.run_button.isEnabled())
+        self.assertEqual(preview.plot.proposals, {})
+        self.assertIsNone(preview.plot.proposal_item)
+        self.assertTrue(preview.empty.isVisible())
+        self.assertFalse(preview.panel.isVisible())
+        self.assertTrue(preview.proposed_key.isHidden())
+        self.assertTrue(preview.recorded_key.isHidden())
+        self.assertFalse(dialog.preview_timer.isActive())
+        self.assertFalse(dialog.selected_button.isEnabled())
+        self.assertEqual(reads, list(range(13)))
+        w.imagePaths = [f"other-{i}.png" for i in range(13)]
+        dialog.refresh_context()
+        self.assertEqual(dialog.freeze_method_field.currentData(), "grayscale")
+        self.assertEqual(dialog.optical_fields["OpticalSigmaPixels"].value(), 1.6)
+        self.assertIsNone(preview.batch)
+        w.cell_items.clear()
+        dialog.refresh_context()
+        self.assertFalse(dialog.run_button.isEnabled())
+        self.assertFalse(preview.plot.proposals)
 
     def test_cancel_does_not_write_changed_values(self):
         self.dialog().save_preferences()

@@ -208,7 +208,7 @@ See [Analysis and Results](Analysis-and-Results.md) for multiple intervals, inco
 After analysis:
 
 1. Press **A** and select a cell.
-2. Open **Window → Grayscale Plot**.
+2. Open **Analysis → Freeze Finding**.
 3. Go to its freeze frame and use **Show Two Images** for the previous/current pair, or **Show Three Images** for previous/current/next.
 4. Compare the solid brightness line and the images. The dashed line emphasizes brightness changes; it is not a second raw brightness measurement.
 

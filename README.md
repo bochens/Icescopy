@@ -7,7 +7,7 @@
 
 Icescopy is a desktop app for analyzing images and videos of freezing experiments. Mark droplets or wells, find when they freeze, compare neighboring frames, and match events to temperature records. Experimental droplet selection can find similar cells from a few marked examples.
 
-To calculate ice-nucleating particle (INP) concentrations with **Icescopy 2.6.4**, install the matching [**INP-toolkit 0.4.6**](https://github.com/bochens/inptk/releases/tag/v0.4.6) and select its executable in **Preferences → INP toolkit client**.
+To calculate ice-nucleating particle (INP) concentrations with **Icescopy 2.7.0**, install the matching [**INP-toolkit 0.4.6**](https://github.com/bochens/inptk/releases/tag/v0.4.6) and select its executable in **Preferences → INP toolkit client**.
 
 [Quick start](wiki/Quick-Start.md) | [User guide](wiki/Home.md) | [Releases](https://github.com/bochens/Icescopy/releases)
 
@@ -18,7 +18,7 @@ Download the version listed for your computer below. These downloads include Pyt
 | Platform | Download | Installation |
 | --- | --- | --- |
 | Windows 10 (1809 or later) / 11, x64 | [Icescopy-windows-installer.exe](https://github.com/bochens/Icescopy/releases/download/v2.6.4/Icescopy-windows-installer.exe) — v2.6.4 | Run the installer. |
-| macOS, Apple Silicon (M-series) | [Icescopy-macos-arm64.zip](https://github.com/bochens/Icescopy/releases/download/v2.6.4/Icescopy-macos-arm64.zip) — v2.6.4 | Unzip, then move **Icescopy.app** to **Applications**. |
+| macOS, Apple Silicon (M-series) | [Icescopy-macos-arm64.zip](https://github.com/bochens/Icescopy/releases/download/v2.7.0/Icescopy-macos-arm64.zip) — v2.7.0 | Unzip, then move **Icescopy.app** to **Applications**. |
 
 The app files are listed under **Assets**. See [installation help](wiki/Installation-and-Setup.md) for platform requirements and macOS opening instructions.
 
@@ -60,7 +60,7 @@ Assign selected cells to a **Sample ID** in **Tool Options**, then enter details
 
 ### 3. Automatically detect freeze frames
 
-Icescopy finds likely freeze frames by tracking each cell’s average brightness over time. It uses **convolution**, a sliding comparison of nearby brightness values, to highlight changes that may indicate freezing. It then checks the original measurements to locate the freeze frame.
+By default, Icescopy finds changes in each cell’s average brightness using **Mean grayscale convolution**, a sliding comparison of nearby brightness values. **Frame differencing (spatial SD)** measures how much pixel changes vary across the circle. It can reveal changes that cancel out in the average.
 
 Analyze the whole recording, or use the timeline’s **analysis start and end markers** to select one or more intervals and exclude setup, warming, or other unwanted frames.
 
@@ -68,21 +68,15 @@ Choose **Analysis → Run Analysis** to start. Rerun analysis if you change the 
 
 ### 4. Review and refine freezing
 
-Select a cell to see its **Grayscale Plot**, which shows brightness over time. **Show Two Images** or **Show Three Images** displays neighboring frames in separate panes, with each frame’s cell positions and sizes. Pan or zoom in any pane to compare the same area across frames. Select or edit cells in the **Current** pane.
+Open **Analysis → Freeze Finding** and select a cell to compare its brightness, detection signal and recorded and proposed freeze frames. **Show Two Images** or **Show Three Images** displays neighboring frames in separate panes, with each frame’s cell positions and sizes. Pan or zoom in any pane to compare the same area across frames. Select or edit cells in the **Current** pane.
 
 ![Previous, Current, and Next frames with the selected cell's brightness plot](resources/readme/2026-10-01-workflow/linked-frame-review.png)
 
 *Peking University (PKU), cold stage. Linked views show the same droplet before, during, and after freezing, with its brightness plot below.*
 
-For missed or incorrect detections, open **Preferences → Analysis → Freeze Finding**:
+Choose a method and tune its settings in **Freeze Finding**. Drag the yellow frame marker to inspect the images. Previewing leaves recorded marks intact. **Run on selected** updates just the selected cells. **Run all** updates every cell. Set defaults in **Preferences → Analysis**. See the [freeze-detection guide](wiki/Analysis-and-Results.md#review-and-tune-freeze-detection).
 
-- Enable **Detect freezing from brightening** if freezing makes cells brighter; leave it off if they become darker.
-- Lower **Peak Prominence** to find weaker changes; raise it to reject small false detections.
-- Increase **Peak Width** to reject brief noise; lower it if a real, narrow response is missed.
-
-Save preferences and rerun analysis after changing detection settings. See the [freeze-detection guide](wiki/Analysis-and-Results.md#review-and-tune-freeze-detection) for tuning and troubleshooting.
-
-You can also **modify individual freeze events**. Select a cell and edit **Freeze Frame** in **Tool Options**, or use the timeline flag to add or remove an event at the current frame. Make manual corrections **after tuning**: rerunning analysis replaces them.
+You can also **modify individual freeze events**. Select a cell and edit **Freeze Frame** in **Tool Options**, or use the timeline flag to add or remove an event at the current frame. Make manual corrections **after tuning** because a rerun replaces them for the affected cells.
 
 ### 5. Add temperature and export
 

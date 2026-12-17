@@ -241,6 +241,15 @@ class SessionIoTests(unittest.TestCase):
         self.assertIn("incoming frame source failed", critical.call_args.args[2])
         self.assertTrue(any("Failed to open session" in message for message in log_messages))
 
+    def test_close_requests_preview_cancellation_and_keeps_window_alive(self):
+        event = Mock()
+        panel = SimpleNamespace(preview_job=Mock(), cancel_previews=Mock())
+        IceScopy.closeEvent(SimpleNamespace(finder_panel=panel), event)
+        panel.cancel_previews.assert_called_once_with()
+        self.assertTrue(panel.close_after_preview)
+        event.ignore.assert_called_once_with()
+        event.accept.assert_not_called()
+
     def test_close_is_blocked_while_analysis_is_running(self):
         class DummyEvent:
             ignored = False

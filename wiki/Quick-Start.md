@@ -67,19 +67,15 @@ The **freeze flag** has a different purpose: it adds or removes freeze events fo
 ## 4. Run analysis and review freezing
 
 1. Choose **Analysis → Run Analysis** and wait for it to finish.
-2. Press **A** and select one cell. Open **Window → Grayscale Plot** if needed.
+2. Press **A** and select one cell. Open **Analysis → Freeze Finding** if needed.
 3. Find its detected event, then use **Show Two Images** or **Show Three Images** to compare the surrounding frames.
 4. Check several cells: a clear freeze event, a weak event, and a cell with no event.
 
-The plot's solid line shows average brightness. The dashed line emphasizes brightness changes. The **Current Frame** marker follows the displayed frame; **Freeze Event** marks the cell's recorded event. Check the images to decide whether a detected change is freezing.
+The solid line shows average brightness. The dashed line shows the detection signal. Drag the yellow marker to inspect a frame. Compare **Recorded** and **Proposed** while changing one setting at a time.
 
-If detections need adjustment, open **Preferences → Analysis → Freeze Finding**:
+Choose **Mean grayscale convolution** to detect a change in mean brightness or **Frame differencing (spatial SD)** to look for local pixel changes. Blue areas became darker and red areas became brighter. Click a thumbnail to inspect its frame.
 
-- Enable **Detect freezing from brightening** if freezing makes cells brighter; leave it off for darkening.
-- Lower **Peak Prominence** for weak real events; raise it to reject false detections.
-- Increase **Peak Width** to reject brief noise; lower it for a real narrow response.
-
-Change one setting at a time, **Save** preferences, then **Run Analysis** again. Saving settings or changing analysis markers does not update existing detections. Follow the [full tuning guide](Analysis-and-Results.md#review-and-tune-freeze-detection) for the other controls.
+Use **Run on selected** to apply the settings to the selected cells or **Run all** to update every cell. Previewing alone leaves marks intact. See the [full tuning guide](Analysis-and-Results.md#review-and-tune-freeze-detection).
 
 Make manual corrections **after** the final rerun, because rerunning replaces them. Select cells, go to the correct frame, and use the freeze flag; or select one cell and enter its **Freeze Frame** in Tool Options. See [Correct freeze frames](Annotation-Workflow.md#correct-freeze-frames).
 

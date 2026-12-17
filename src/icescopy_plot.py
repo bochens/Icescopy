@@ -1,8 +1,10 @@
-from PySide6.QtCore import QPointF, QRect, QSize, Qt
-from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import QLabel, QSizePolicy, QStackedLayout, QWidget
+from PySide6.QtCore import QPointF, QRect, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
+from PySide6.QtWidgets import QLabel, QSizePolicy, QStackedLayout, QWidget, QHBoxLayout, QVBoxLayout
 import numpy as np
 import pyqtgraph as pg
+from icescopy_cell import finder_for_cells
+from icescopy_preferences import FINDER_METHODS
 from icescopy_freezfinder import compute_convolution_center_offset, compute_convolution_timeseries
 
 
@@ -15,6 +17,7 @@ class CurrentFrameLineOverlay(QWidget):
         self._pixel_x = None
         self._color = QColor(255, 204, 0, 220)
         self._width = 2.0
+        self._at_mark = False
         self.setAttribute(Qt.WA_TransparentForMouseEvents, True)
         self.setAttribute(Qt.WA_NoSystemBackground, True)
         self.setAttribute(Qt.WA_TranslucentBackground, True)
@@ -32,10 +35,11 @@ class CurrentFrameLineOverlay(QWidget):
         self._width = float(width)
         self.update()
 
-    def set_frame_position(self, frame_x, pixel_x):
+    def set_frame_position(self, frame_x, pixel_x, at_mark=False):
         old_dirty_rect = self._dirty_rect()
         self._frame_x = float(frame_x)
         self._pixel_x = float(pixel_x)
+        self._at_mark = at_mark
         self.show()
         self.raise_()
         new_dirty_rect = self._dirty_rect()
@@ -52,8 +56,8 @@ class CurrentFrameLineOverlay(QWidget):
     def _dirty_rect(self):
         if self._pixel_x is None:
             return None
-        margin = max(3, int(round(self._width)) + 2)
-        x = int(round(self._pixel_x)) - margin
+        margin = max(7, int(round(self._width)) + 2)
+        x = int(round(self._pixel_x)) - self.x() - margin
         return QRect(x, 0, margin * 2 + 1, self.height())
 
     def paintEvent(self, event):
@@ -64,8 +68,17 @@ class CurrentFrameLineOverlay(QWidget):
         pen = QPen(self._color)
         pen.setWidthF(self._width)
         painter.setPen(pen)
-        x = float(self._pixel_x)
-        painter.drawLine(QPointF(x, 0.0), QPointF(x, float(self.height())))
+        x = float(self._pixel_x - self.x())
+        # Leave the dashed freeze mark visible when the cursor is on it.
+        if self._at_mark:
+            painter.drawLine(QPointF(x, 0.0), QPointF(x, 12.0))
+            painter.drawLine(QPointF(x, self.height() - 14.0), QPointF(x, float(self.height())))
+        else:
+            painter.drawLine(QPointF(x, 0.0), QPointF(x, float(self.height())))
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setBrush(self._color)
+        painter.setPen(Qt.NoPen)
+        painter.drawPolygon(QPolygonF([QPointF(x - 5, 0), QPointF(x + 5, 0), QPointF(x, 8)]))
         painter.end()
 
 
@@ -109,13 +122,23 @@ class GrayscalePlotWidget(QWidget):
         ],
     }
 
+    threshold_changed = Signal(float)
+
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.batch = None
+        self.proposal_item = None
+        self.threshold_line = None
+        self.proposals = {}
         self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding)
         self.setMinimumHeight(0)
         self.grayscale_headers = []
         self.grayscale_rows = []
         self.freeze_rows = []
+        self.analysis_finder = {}
+        self.optical = False
+        self.mixed = False
+        self.mean_only = False
         self.cell_ids = []
         self.current_image_index = None
         self.current_image_name = None
@@ -132,6 +155,7 @@ class GrayscalePlotWidget(QWidget):
         self.current_frame_width = 1.25
         self.current_frame_line = None
         self.freeze_segments_item = None
+        self.marked_frames = set()
         self._last_grayscale_y_range = None
         self._last_current_frame_widget_x = None
         self._data_signature = None
@@ -153,15 +177,20 @@ class GrayscalePlotWidget(QWidget):
         self.plot_widget.setFocusPolicy(Qt.StrongFocus)
         self.plot_widget.setBackground(None)
         self.plot_widget.showGrid(x=True, y=True, alpha=0.2)
-        self.plot_widget.setLabel("bottom", "Frame / Image Index")
+        self.plot_widget.setLabel("bottom", "Frame")
         self.plot_widget.setLabel("left", "Mean Grayscale")
-        self.plot_widget.setLabel("right", "Convolution Signal")
+        self.plot_widget.setLabel("right", "Step filter")
         self.plot_widget.setTitle("Grayscale Time Series")
 
         self.plot_item = self.plot_widget.getPlotItem()
         self.plot_item.setClipToView(True)
         self.plot_item.setDownsampling(auto=True, mode="peak")
-        self.plot_item.addLegend(offset=(8, 8))
+        ink = self.palette().windowText().color()
+        for side in ("bottom", "left", "right"):
+            self.plot_item.getAxis(side).setTextPen(ink)
+        background = self.palette().window().color()
+        background.setAlpha(215)
+        self.plot_item.addLegend(offset=(-8, 8), labelTextColor=ink.name(), brush=background)
         self.plot_item.showAxis("right")
         self.convolution_view_box = pg.ViewBox()
         self.plot_item.scene().addItem(self.convolution_view_box)
@@ -171,7 +200,19 @@ class GrayscalePlotWidget(QWidget):
         self.plot_item.vb.sigTransformChanged.connect(self._sync_current_frame_position)
         self.update_convolution_view_geometry()
 
-        self.stack = QStackedLayout(self)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(4, 0, 4, 0)
+        layout.setSpacing(1)
+        controls = QHBoxLayout()
+        controls.setSpacing(12)
+        self.method_label = QLabel()
+        self.method_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.frame_readout = QLabel()
+        controls.addWidget(self.method_label, 1)
+        controls.addWidget(self.frame_readout)
+        layout.addLayout(controls)
+        self.stack = QStackedLayout()
+        layout.addLayout(self.stack, 1)
         self.stack.addWidget(self.message_label)
         self.stack.addWidget(self.plot_widget)
         self.stack.setCurrentWidget(self.message_label)
@@ -206,7 +247,22 @@ class GrayscalePlotWidget(QWidget):
         current_frame_color=(255, 204, 0, 170),
         current_frame_width=1.5,
         current_image_name=None,
+        analysis_finder=None,
+        batch=None,
     ):
+        same_cells = tuple(self.cell_ids) == tuple(sorted(set(cell_ids or [])))
+        preserve_x = same_cells and self.grayscale_rows is grayscale_rows and self.stack.currentWidget() is self.plot_widget
+        self.batch = batch
+        self.analysis_finder = finder_for_cells(analysis_finder, cell_ids or [])
+        self.mixed = self.analysis_finder.get("method") == "mixed"
+        self.mean_only = self.mixed or self.analysis_finder.get("method") == "pending"
+        self.optical = self.analysis_finder.get("method") == "optical"
+        params = self.analysis_finder.get("parameters", {})
+        if self.analysis_finder.get("method") == "grayscale":
+            head_extend_points = params["head_extend_points"]
+            tail_extend_points = params["tail_extend_points"]
+            convolution_half_window_points = params["convolution_half_window_points"]
+            convolution_ramp_points = params["convolution_ramp_points"]
         normalized_headers = list(grayscale_headers or [])
         normalized_rows = grayscale_rows if isinstance(grayscale_rows, list) else list(grayscale_rows or [])
         normalized_freeze_rows = freeze_rows if isinstance(freeze_rows, list) else list(freeze_rows or [])
@@ -216,7 +272,7 @@ class GrayscalePlotWidget(QWidget):
             normalized_headers,
             normalized_rows,
             normalized_freeze_rows,
-        )
+        ) + (id(batch),)
         style_signature = (
             int(max(0, head_extend_points)),
             int(max(0, tail_extend_points)),
@@ -234,6 +290,8 @@ class GrayscalePlotWidget(QWidget):
             data_signature,
             normalized_cell_ids,
             style_signature,
+            self.analysis_finder.get("method"),
+            params.get("threshold"),
         )
 
         data_changed = data_signature != self._data_signature
@@ -266,12 +324,48 @@ class GrayscalePlotWidget(QWidget):
         self.current_image_index = current_image_index
         self.current_image_name = current_image_name
         self._render_signature = render_signature
-        self.refresh_plot()
+        if not normalized_rows:
+            summary = ""
+        elif self.mixed:
+            summary = "Different settings   ·   Select one circle to see its detection signal"
+        elif self.optical:
+            summary = (
+                f"{FINDER_METHODS['optical']}   ·   Spatial SD > {params['threshold']:g} for {params['persistence']} frames"
+                f"   ·   Reference {params['history']} frames   ·   σ {params['sigma']:g} px"
+            )
+        elif params:
+            polarity = "brightening" if params["detect_brightening"] else "darkening"
+            half = params["convolution_half_window_points"]
+            window = f"Half window {half} frames" if half else "Whole series"
+            summary = (f"{FINDER_METHODS['grayscale']}   ·   {polarity}   ·   Width {params['width']:g} frames"
+                       f"   ·   Prominence {params['prominence']:g}   ·   {window}")
+        else:
+            summary = f"{FINDER_METHODS['grayscale']}   ·   Original settings unavailable"
+        self.method_label.setText(summary)
+        self.method_label.setToolTip(summary)
+        self.refresh_plot(preserve_x=preserve_x)
+        self._update_readout(self._current_frame_x())
+
+    def _update_readout(self, frame_x):
+        if (
+            not self.optical or len(self.cell_ids) != 1 or frame_x is None
+            or (self.batch is not None and f"cell_{self.cell_ids[0]}" not in self.batch.columns)
+            or self.stack.currentWidget() is not self.plot_widget
+        ):
+            self.frame_readout.clear()
+            return
+        frame = int(frame_x)
+        cell = self.cell_ids[0]
+        scores = self._scores_for_cell(cell)
+        value = f"{scores[frame]:.2f}" if np.isfinite(scores[frame]) else "—"
+        mark = "   ·   Freeze mark" if frame in self._freeze_index_map().get(cell, ()) else ""
+        self.frame_readout.setText(f"Frame {frame}   ·   SD {value}{mark}")
 
     def set_current_image_index(self, current_image_index, current_image_name=None, force=False):
         self.current_image_index = current_image_index
         self.current_image_name = current_image_name
         frame_x = self._current_frame_x()
+        self._update_readout(frame_x)
         if self.current_frame_line is None:
             if frame_x is not None and self.stack.currentWidget() is self.plot_widget:
                 self._add_current_frame_line(frame_x, include_legend=False)
@@ -292,6 +386,8 @@ class GrayscalePlotWidget(QWidget):
         return pg.mkPen((red, green, blue), width=self.timeseries_line_width)
 
     def _convolution_pen(self, series_index):
+        if self.optical and len(self.cell_ids) == 1:
+            return pg.mkPen("#008d79", width=self.convolution_line_width, style=Qt.DashLine)
         palette = self._palette_colors()
         red, green, blue = palette[series_index % len(palette)]
         return pg.mkPen((red, green, blue, 210), width=self.convolution_line_width, style=Qt.DashLine)
@@ -310,16 +406,32 @@ class GrayscalePlotWidget(QWidget):
         self.stack.setCurrentWidget(self.plot_widget)
 
     def _clear_plot(self):
+        self.marked_frames.clear()
         # Clear plotted items while preserving the existing legend object.
         self.plot_item.clear()
         self.convolution_view_box.clear()
+        self.proposal_item = None
+        self.proposals = {}
+        self.threshold_line = None
         self._remove_current_frame_line()
         self.freeze_segments_item = None
         self._last_grayscale_y_range = None
-        self.plot_item.setTitle("Grayscale Time Series")
-        self.plot_item.setLabel("bottom", "Frame / Image Index")
-        self.plot_item.setLabel("left", "Mean Grayscale")
-        self.plot_item.setLabel("right", "Convolution Signal")
+        self.plot_item.setTitle(None)
+        self.plot_item.setLabel("bottom", "Frame")
+        self.plot_item.showAxis("right", not self.mean_only)
+        # Identify the two curves at their scales, including when settings are hidden.
+        for side, title, pen, hint in (
+            ("left", "Mean grayscale", self._timeseries_pen(0), "Solid line · Mean grayscale"),
+            ("right", "Spatial SD" if self.optical else "Step filter", self._convolution_pen(0),
+             "Dashed line · Detection signal"),
+        ):
+            axis = self.plot_item.getAxis(side)
+            color = self.palette().windowText().color()
+            if len(self.cell_ids) == 1:
+                color = pen.color()
+                color = color.darker(125) if self.palette().base().color().lightness() > 128 else color.lighter(140)
+            axis.setLabel(title, color=color.name())
+            axis.setToolTip(hint)
 
     def _build_data_signature(self, headers, rows, freeze_rows):
         row_count = len(rows)
@@ -368,6 +480,9 @@ class GrayscalePlotWidget(QWidget):
         return mapping
 
     def _current_frame_x(self):
+        if self.batch is not None:
+            index = self.current_image_index
+            return float(index) if index is not None and 0 <= index < len(self.batch.means) else None
         if not self.grayscale_rows:
             return None
 
@@ -412,6 +527,7 @@ class GrayscalePlotWidget(QWidget):
         self._row_indexes_by_file_name_cache = None
         self._freeze_map_cache = None
         self._series_cache_by_cell = {}
+        self._scores_by_cell = {}
         self._convolution_cache = {}
 
     def _add_current_frame_line(self, frame_x, include_legend):
@@ -438,8 +554,20 @@ class GrayscalePlotWidget(QWidget):
     def _sync_current_frame_overlay_geometry(self):
         if self.current_frame_line is None:
             return
-        self.current_frame_line.setGeometry(self.plot_widget.rect())
+        bounds = self.plot_item.vb.sceneBoundingRect()
+        self.current_frame_line.setGeometry(self.plot_widget.mapFromScene(bounds).boundingRect())
         self.current_frame_line.raise_()
+
+    def frame_handle_contains(self, position, scene):
+        marker = self.current_frame_line
+        if marker is None or not marker.geometry().contains(position):
+            return False
+        if abs(position.x() - marker._pixel_x) > 6:
+            return False
+        if self.threshold_line is not None and position.y() > marker.y() + 10:
+            # The horizontal threshold retains its own grab area at the crossing.
+            return not self.threshold_line.sceneBoundingRect().contains(scene)
+        return True
 
     def _current_frame_widget_x(self, frame_x):
         try:
@@ -463,7 +591,7 @@ class GrayscalePlotWidget(QWidget):
         if widget_x is None:
             return
         self._sync_current_frame_overlay_geometry()
-        self.current_frame_line.set_frame_position(frame_x, widget_x)
+        self.current_frame_line.set_frame_position(frame_x, widget_x, frame_x in self.marked_frames)
         self._last_current_frame_widget_x = widget_x
 
     def _sync_current_frame_position(self):
@@ -519,26 +647,41 @@ class GrayscalePlotWidget(QWidget):
         self._freeze_map_cache = freeze_map
         return freeze_map
 
+    def _scores_for_cell(self, cell_id):
+        if self.batch is not None:
+            return self.batch.scores[:, self.batch.columns[f"cell_{cell_id}"]]
+        if cell_id not in self._scores_by_cell:
+            header = f"cell_{cell_id}_spatial_sd"
+            column = self.grayscale_headers.index(header)
+            self._scores_by_cell[cell_id] = np.array([row[column] for row in self.grayscale_rows], dtype=float)
+        return self._scores_by_cell[cell_id]
+
     def _series_for_cell(self, cell_id):
         cached = self._series_cache_by_cell.get(cell_id)
         if cached is not None:
             return cached
 
-        column_index = self._grayscale_column_map().get(cell_id)
-        if column_index is None:
-            return None
+        if self.batch is not None:
+            column = self.batch.columns.get(f"cell_{cell_id}")
+            if column is None:
+                return None
+            y_array = self.batch.means[:, column]
+        else:
+            column_index = self._grayscale_column_map().get(cell_id)
+            if column_index is None:
+                return None
 
-        y_values = []
-        for row in self.grayscale_rows:
-            try:
-                value = float(row[column_index])
-            except (IndexError, TypeError, ValueError):
-                value = np.nan
-            y_values.append(value)
-        if not y_values:
-            return None
+            y_values = []
+            for row in self.grayscale_rows:
+                try:
+                    value = float(row[column_index])
+                except (IndexError, TypeError, ValueError):
+                    value = np.nan
+                y_values.append(value)
+            if not y_values:
+                return None
 
-        y_array = np.asarray(y_values, dtype=float)
+            y_array = np.asarray(y_values, dtype=float)
         finite_mask = np.isfinite(y_array)
         if not np.any(finite_mask):
             return None
@@ -751,6 +894,7 @@ class GrayscalePlotWidget(QWidget):
         self.freeze_segments_item = None
 
     def _add_freeze_segments_item(self, freeze_indices, y_min, y_max):
+        self.marked_frames = set(freeze_indices)
         if not freeze_indices:
             return
         freeze_x_values, freeze_y_values = self._freeze_segment_arrays(
@@ -772,6 +916,8 @@ class GrayscalePlotWidget(QWidget):
         """Update only the red freeze-frame marker layer."""
         self.freeze_rows = freeze_rows if isinstance(freeze_rows, list) else list(freeze_rows or [])
         self._freeze_map_cache = None
+        if self.optical:
+            self._update_readout(self._current_frame_x())
         if self.stack.currentWidget() is not self.plot_widget:
             return
         if not self.cell_ids or self._last_grayscale_y_range is None:
@@ -786,21 +932,39 @@ class GrayscalePlotWidget(QWidget):
             self._remove_freeze_segments_item()
             self._add_freeze_segments_item(self._selected_freeze_indices(), y_min, y_max)
             if self.current_frame_line is not None:
-                self.current_frame_line.raise_()
+                self._sync_current_frame_position()
         finally:
             self.plot_widget.setUpdatesEnabled(True)
 
-    def refresh_plot(self):
+    def set_proposed_marks(self, proposals, color):
+        """Only draw proposed marks for cells plotted in the current selection."""
+        if self.proposal_item is not None:
+            self.plot_item.removeItem(self.proposal_item)
+            self.proposal_item = None
+        self.proposals = {cell: proposals[cell] for cell in self.cell_ids if cell in proposals}
+        points = []
+        for cell, frames in self.proposals.items():
+            series = self._series_for_cell(cell)
+            if series is not None:
+                points.extend((i, series[1][i]) for i in frames)
+        if points:
+            self.proposal_item = pg.ScatterPlotItem(
+                pos=points, size=10, brush=color, pen=pg.mkPen("w"), name="Proposed",
+            )
+            self.proposal_item.setZValue(5)
+            self.plot_item.addItem(self.proposal_item, ignoreBounds=True)
+
+    def refresh_plot(self, *, preserve_x=False):
         self.plot_widget.setUpdatesEnabled(False)
         try:
-            if not self.grayscale_headers or not self.grayscale_rows:
+            if self.batch is None and (not self.grayscale_headers or not self.grayscale_rows):
                 self._clear_plot()
                 self._show_message("Run analysis to generate grayscale timeseries.")
                 return
 
             if not self.cell_ids:
                 self._clear_plot()
-                self._show_message("Select one or more circles to plot grayscale timeseries.")
+                self._show_message("Select one or more circles to inspect the freeze detection signal.")
                 return
 
             series = self._selected_series()
@@ -811,7 +975,7 @@ class GrayscalePlotWidget(QWidget):
 
             self._clear_plot()
             legend = getattr(self.plot_item, "legend", None)
-            show_legend = len(series) <= self.LEGEND_CELL_LIMIT
+            show_legend = 1 < len(series) <= self.LEGEND_CELL_LIMIT
             if legend is not None:
                 legend.setVisible(show_legend)
             freeze_map = self._freeze_index_map()
@@ -845,7 +1009,13 @@ class GrayscalePlotWidget(QWidget):
                 grayscale_y_min = series_y_min if grayscale_y_min is None else min(grayscale_y_min, series_y_min)
                 grayscale_y_max = series_y_max if grayscale_y_max is None else max(grayscale_y_max, series_y_max)
 
-                conv_x_values, convolved_values = self._convolution_for_cell(cell_id, y_values, x_values)
+                unique_freeze_indices.update(freeze_map.get(cell_id, []))
+                if self.mean_only:
+                    continue
+                if self.optical:
+                    conv_x_values, convolved_values = x_values, self._scores_for_cell(cell_id)
+                else:
+                    conv_x_values, convolved_values = self._convolution_for_cell(cell_id, y_values, x_values)
                 if len(convolved_values):
                     finite_convolved_values = convolved_values[np.isfinite(convolved_values)]
                     if len(finite_convolved_values):
@@ -859,8 +1029,8 @@ class GrayscalePlotWidget(QWidget):
                             conv_display_x,
                             conv_display_y,
                             pen=conv_pen,
+                            connect="finite",
                         )
-                        conv_curve_item.setSkipFiniteCheck(True)
                         self.convolution_view_box.addItem(conv_curve_item)
                         if show_legend:
                             self._configure_data_item(
@@ -868,7 +1038,7 @@ class GrayscalePlotWidget(QWidget):
                                     np.empty(0, dtype=float),
                                     np.empty(0, dtype=float),
                                     pen=conv_pen,
-                                    name=f"Cell {cell_id} Conv",
+                                    name=f"Cell {cell_id} SD" if self.optical else f"Cell {cell_id} filter",
                                 )
                             )
                         series_conv_min = float(np.min(finite_convolved_values))
@@ -879,8 +1049,6 @@ class GrayscalePlotWidget(QWidget):
                         convolution_y_max = (
                             series_conv_max if convolution_y_max is None else max(convolution_y_max, series_conv_max)
                         )
-
-                unique_freeze_indices.update(freeze_map.get(cell_id, []))
 
             self._last_grayscale_y_range = (grayscale_y_min, grayscale_y_max)
             if (
@@ -899,7 +1067,7 @@ class GrayscalePlotWidget(QWidget):
                         np.empty(0, dtype=float),
                         np.empty(0, dtype=float),
                         pen=self._freeze_pen(),
-                        name="Freeze Event",
+                        name="Freeze mark",
                     )
                 )
 
@@ -911,18 +1079,35 @@ class GrayscalePlotWidget(QWidget):
                 padding = max((grayscale_y_max - grayscale_y_min) * 0.08, 1.0)
                 self.plot_item.setYRange(grayscale_y_min - padding, grayscale_y_max + padding, padding=0)
 
+            if self.optical:
+                threshold = self.analysis_finder["parameters"]["threshold"]
+                if convolution_y_max is None:
+                    self.plot_item.setTitle("No spatial scores. Check the reference length and analysis windows.")
+                self.threshold_line = pg.InfiniteLine(
+                    pos=threshold, angle=0, pen=pg.mkPen("#cd811e", width=2, style=Qt.DashLine),
+                    movable=True, bounds=(0.01, 255), hoverPen=pg.mkPen("#e88710", width=3),
+                )
+                self.threshold_line.setToolTip(f"Threshold {threshold:.2f} · Drag to adjust")
+                self.threshold_line.setZValue(10)
+                self.threshold_line.sigPositionChangeFinished.connect(
+                    lambda line: self.threshold_changed.emit(round(line.value(), 2))
+                )
+                self.convolution_view_box.addItem(self.threshold_line)
+                convolution_y_min = 0.0
+                convolution_y_max = max(threshold, convolution_y_max or 0.0)
             if (
                 convolution_y_min is not None
                 and convolution_y_max is not None
             ):
-                conv_padding = max((convolution_y_max - convolution_y_min) * 0.08, 1.0)
+                conv_padding = max((convolution_y_max - convolution_y_min) * 0.08, 0.02 if self.optical else 1.0)
                 self.convolution_view_box.setYRange(
                     convolution_y_min - conv_padding,
                     convolution_y_max + conv_padding,
                     padding=0,
                 )
 
-            self.plot_item.enableAutoRange(axis="x")
+            if not preserve_x:
+                self.plot_item.enableAutoRange(axis="x")
             self.update_convolution_view_geometry()
             self._show_plot()
         finally:

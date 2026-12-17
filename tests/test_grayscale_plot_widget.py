@@ -40,6 +40,38 @@ class GrayscalePlotWidgetTests(unittest.TestCase):
         ]
         return headers, rows
 
+    def test_plot_waits_for_explicit_selection(self):
+        widget = self.make_widget()
+        headers, rows = self.sample_plot_data()
+        widget.update_plot_data(headers, rows, [], [1], 3)
+        widget.update_plot_data(headers, rows, [], [], 3)
+        self.assertIs(widget.stack.currentWidget(), widget.message_label)
+        self.assertIn("Select", widget.message_label.text())
+        self.assertEqual(widget.frame_readout.text(), "")
+        self.assertFalse(widget.plot_item.listDataItems())
+
+    def test_optical_scores_follow_cell_frame_and_saved_threshold(self):
+        widget = self.make_widget()
+        headers = ["file_name", "cell_4_grayscale", "cell_4_spatial_sd"]
+        rows = [[str(i), "123", value] for i, value in enumerate(["nan", "0.5", "2.2", "1.7"])]
+        run = {"method": "optical", "parameters": {
+            "history": 1, "sigma": 1.6, "threshold": 0.9, "persistence": 2, "reset": 0,
+        }}
+        widget.update_plot_data(headers, rows, [["cell_4", "2", "2"]], [4], 2, analysis_finder=run)
+        self.assertIn("0.9", widget.method_label.text())
+        self.assertIn("2.20", widget.frame_readout.text())
+        self.assertIn("Freeze mark", widget.frame_readout.text())
+        self.assertTrue(widget.current_frame_line._at_mark)
+        widget.update_freeze_rows([])
+        self.assertFalse(widget.current_frame_line._at_mark)
+        self.assertNotIn("Freeze mark", widget.frame_readout.text())
+        widget.set_current_image_index(3)
+        self.assertIn("1.70", widget.frame_readout.text())
+        self.assertEqual(widget.plot_item.getAxis("right").labelText, "Spatial SD")
+        widget.update_plot_data(headers, rows, [], [4], 2)
+        self.assertEqual(widget.frame_readout.text(), "")
+        self.assertEqual(widget.plot_item.getAxis("right").labelText, "Step filter")
+
     def test_current_frame_marker_uses_matching_file_name_row(self):
         headers, rows = self.sample_plot_data()
         reordered_rows = [rows[5], rows[6], rows[7]]

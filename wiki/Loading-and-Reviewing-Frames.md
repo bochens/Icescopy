@@ -85,7 +85,7 @@ To bring selected cells to the middle of the view, use **Center on selection** u
 
 At the beginning or end of the recording, the unavailable pane stays blank and its label says **no earlier frame** or **no later frame**. While dragging the video timeline, neighboring panes may be blank with **updates after seeking** labels; they reload when you finish seeking. Each pane always represents the previous, current, or next frame, rather than a separately chosen frame.
 
-After analysis, select a cell and open **Window → Grayscale Plot** to compare its brightness changes with these images. If the plot has been panned or zoomed into an unhelpful range, selecting a different cell and then returning to the original cell fits its data again.
+After analysis, select a cell and open **Analysis → Freeze Finding** to compare its brightness changes with these images. If the plot has been panned or zoomed into an unhelpful range, selecting a different cell and then returning to the original cell fits its data again.
 
 ### Review only detected events
 

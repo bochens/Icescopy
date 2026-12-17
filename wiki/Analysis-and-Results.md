@@ -1,6 +1,6 @@
 # Analysis and Results
 
-**Analysis → Run Analysis** measures brightness inside each cell circle and finds candidate freeze events. It analyzes the cells in the session, not just the cell selected for inspection. Check detections against the images before using them to calculate freeze counts.
+**Analysis → Run Analysis** measures brightness inside each cell circle and finds candidate freeze events. It runs on all cells. Use **Analysis → Freeze Finding → Run on selected** to restrict a rerun to the current selection. Check detections against the images before using them to calculate freeze counts.
 
 This page covers [analysis limits](#limit-analysis-with-start-and-end-markers), [the brightness plot](#understand-the-brightness-plot), [detector settings](#freeze-finding-controls), and [a tuning workflow](#review-and-tune-freeze-detection). For exported columns, see [Output Reference](Output-Reference.md).
 
@@ -59,14 +59,15 @@ At a boundary between adjacent intervals, such as 20–100 and 101–150, automa
 
 ## Understand the brightness plot
 
-After analysis, press **A**, select a cell, and open **Window → Grayscale Plot** if needed. Use **Show Two Images** for the previous/current pair or **Show Three Images** for previous/current/next.
+After analysis, press **A**, select a cell, and open **Analysis → Freeze Finding** if needed. Use **Show Two Images** for the previous/current pair or **Show Three Images** for previous/current/next.
 
 | Plot element | Meaning |
 | --- | --- |
 | Solid brightness line; left axis | Average brightness inside the cell circle at each measured frame. |
-| Dashed convolution line; right axis | A processed signal that emphasizes changes in brightness. |
+| Dashed line, right axis | Filtered mean brightness or spatial standard deviation (SD) of pixel changes. |
 | Freeze-event lines | Frames currently marked as freeze events, including manual corrections. |
-| Current-frame line | The frame displayed in the image viewer. |
+| Proposed dots | Candidate frames for the selection under the current settings. |
+| Yellow frame marker | Drag to change the frame in the viewer. |
 
 ### Brightness measurements
 
@@ -78,52 +79,63 @@ For video, **Preferences → Analysis → Video Grayscale Source** offers **Conv
 
 **Convolution** here means comparing nearby brightness values with a pattern that has a positive side and a negative side. A steady level produces little response; a change produces a peak or dip. The comparison window and its ramp shape affect the response's height and width.
 
-Darkening normally produces a dip, and brightening a peak. **Detect freezing from brightening** chooses which sign the detector accepts. The dashed line uses its own axis: a prominence of 60 is not a 60-level fall in the solid brightness line.
+Darkening normally produces a dip and brightening a peak. **Brightness change** chooses which direction to detect. The dashed line uses its own scale.
 
-Once a peak or dip passes the detector settings, the app examines the original frame-to-frame brightness changes nearby to refine the event frame. It reports the frame after the selected change. This is why an event line need not lie at the exact center of the dashed peak or dip. Visual review is still needed to distinguish freezing from motion, lighting changes, or another cause.
+**Onset refinement** sets how the detector picks a frame near each accepted peak or dip. It checks changes in the chosen direction in the original brightness measurements.
+
+- **Automatic** (default) separates small and large changes and marks the first large change.
+- **% of max change** marks the first change reaching the specified percentage of the largest one-frame change near that peak. For a largest drop of 4 gray levels, 25% accepts the first drop of at least 1. Lower percentages can pick up noise.
+- **Off (peak)** uses the filtered peak or dip directly. A peak between frames is assigned to the later frame.
 
 ## Freeze-finding controls
 
-Open **Preferences → Analysis → Freeze Finding**. The table gives the defaults shipped in `resources/preferences.xml` with v2.3.8 and the ranges accepted by the dialog. Existing saved preferences can differ, so check the values shown in your installation. These are software defaults, not settings validated for every experiment.
+Open **Analysis → Freeze Finding** to tune the current run. Set defaults in **Preferences → Analysis**. **Run Analysis** uses the panel settings while it is visible and the defaults when it is hidden.
+
+### Mean grayscale convolution
 
 | Control | Bundled default | Allowed input | Meaning |
 | --- | --- | --- | --- |
-| **Detect freezing from brightening** | Off | On or off | Off accepts darkening dips; on accepts brightening peaks. |
-| **Peak Prominence** | 60.0 | 0.1–1,000,000.0 | Minimum height of an accepted peak or dip relative to its surroundings in the processed signal. |
-| **Peak Width** | 5.0 | 0.1–100,000.0 frames | Minimum width of the processed peak or dip, measured at half its prominence. Fractional widths are allowed. |
-| **Convolution Half Window Points** | 10 | 0–100,000 points | Sets half the comparison-pattern length. Positive values use a finite window; 0 uses the full processed stretch, including endpoint extension. |
-| **Convolution Ramp Points** | 2 | 0–1,000 points | Number of transition points that soften the center of the comparison pattern. 0 gives a sharp step. |
-| **Front Extension Points** | 20 | 0–1,000 points | Repeats the first measured brightness value before processing. |
-| **Tail Extension Points** | 20 | 0–1,000 points | Repeats the last measured brightness value after processing. |
+| **Brightness change** | Darker | Darker or Brighter | Choose the direction of the brightness change. |
+| **Minimum change** | 50% | 1–100% | Used only with **% of max change**. |
+| **Peak prominence** | 60.0 | 0.1–1,000,000.0 | Minimum height of an accepted peak or dip relative to its surroundings in the processed signal. |
+| **Peak width** | 5.0 | 0.1–100,000.0 frames | Minimum width of the processed peak or dip, measured at half its prominence. Fractional widths are allowed. |
+| **Half window** | 10 | 0–100,000 points | Sets half the comparison-pattern length. Positive values use a finite window; 0 uses the full processed stretch, including endpoint extension. |
+| **Ramp** | 2 | 0–1,000 points | Number of transition points that soften the center of the comparison pattern. 0 gives a sharp step. |
+| **Extend start** | 20 | 0–1,000 points | Repeats the first measured brightness value before processing. |
+| **Extend end** | 20 | 0–1,000 points | Repeats the last measured brightness value after processing. |
 
 One point corresponds to one frame measurement. These controls use frames, not seconds: at a different frame rate, the same values describe a different duration. The peak width is the width of the processed response, not how long the cell remains frozen.
 
 The half-window is limited internally to the length of the processed stretch. If that effective half-window is `N`, the pattern has `2N` points, and the ramp is limited to at most `2N − 2` points. A large entered ramp therefore may have no further effect on a short window. Changing the window or ramp can change both prominence and width; review those thresholds again afterward.
 
-The same page includes **Cycle Warm-Up Hysteresis (°C)**, default **0.02**, range **0.00–10.00**. That setting affects cycle identification during temperature import, not freeze detection. See [repeated cycles](Temperature-Import.md#repeated-cooling-cycles).
+### Frame differencing (spatial SD)
+
+For each circle, Icescopy compares the current image with the average of preceding images. It measures the standard deviation of these pixel changes inside the circle. The score rises when some areas change more than others. Blue shows darker areas and red shows brighter areas. Motion, lighting changes and melting can also produce a response.
+
+| Control | Default | Effect |
+| --- | --- | --- |
+| **Threshold (SD)** | 0.80 | The score must exceed this value. Drag the horizontal line to adjust it. |
+| **Persistence** | 3 frames | Mark the first frame in a run of this many consecutive scores above the threshold. |
+| **Repeat detection** | Once per window | Set a positive number of quiet frames at or below the threshold to allow another mark. |
+| **Compare with** | Last 6 frames | Number of preceding frames in the reference average. Each interval needs its own reference frames. |
+| **Smoothing (σ)** | 1.60 pixels | Width of Gaussian smoothing before comparison. Zero turns it off. |
 
 ## Review and tune freeze detection
 
-Use the same representative cells after every change: a clear freeze, a weak freeze, a noisy cell, and a cell with no visible freeze. Selecting a cell changes the plot you inspect; it does not restrict the next analysis run to that cell.
-
-1. **Check placement and images first.** Follow each circle through the recording. Correct movement, background inclusion, crop, or illumination problems before lowering detection thresholds.
-2. **Check the direction of the change.** Compare before-and-after images. Set **Detect freezing from brightening** accordingly.
-3. **Check the current processed response.** A clear image transition should have a recognizable dashed peak or dip of the expected sign. If it does, tune prominence and width before changing the comparison pattern.
-4. **Adjust prominence.** Lower it for a visible but weak response; raise it when small fluctuations are being accepted. Keep checking the no-event cells.
-5. **Adjust width.** Lower it if a real response is too narrow to pass. Raise it to reject brief noise, while checking that clear, rapid freezes remain detected.
-6. **Adjust the half-window or ramp only when the response shape needs it.** Among positive half-window values, a larger value compares a longer span. A larger ramp softens the comparison pattern for gradual changes. Then revisit prominence and width.
-7. **Check interval boundaries.** If a recorded event near the first or last frame is missed, examine the interval and corresponding extension value. Retain visible evidence on both sides of the event where available.
-8. **Save Preferences and run analysis again after each change.** Saving can redraw the dashed line, but existing freeze-event markers remain from the previous run until analysis finishes.
-
-Record the settings and the cells you checked so you can compare runs. Do not choose settings solely to obtain an expected number of frozen cells.
+1. Check circle placement and compare a clear event, a weak event and a cell with no visible freeze. Check for motion and lighting changes.
+2. Select a cell and adjust one setting at a time. Compare **Proposed** with **Recorded** and hover over the proposal to see the rule used.
+3. Drag the yellow marker or click the plot to inspect a frame. With frame differencing, click a thumbnail to see that image. **View** controls zoom, frame differences and the settings panel.
+4. Choose **Run on selected** to replace marks only for the selected cells or **Run all** for the whole session. Review the resulting marks before importing temperature data.
 
 ### Tuning by symptom
+
+For mean grayscale convolution, use the following checks.
 
 | Symptom | Action to try after checking the images | What to check in the next run |
 | --- | --- | --- |
 | Clear freezes are missed in most cells | Check brightening/darkening first; then check whether prominence or width excludes the visible response. | Clear events appear at the visible transitions, without many detections in stable cells. |
-| A weak but visible transition is missed | Lower **Peak Prominence** in a small step. | The weak event appears and stable/noisy cells remain acceptable. |
-| A real, rapid transition is missed | Lower **Peak Width**. | The narrow event appears; isolated image noise is not accepted. |
+| A weak but visible transition is missed | Lower **Peak prominence** in a small step. | The weak event appears and stable/noisy cells remain acceptable. |
+| A real, rapid transition is missed | Lower **Peak width**. | The narrow event appears; isolated image noise is not accepted. |
 | Many small false events appear | Raise prominence; raise width if the unwanted responses are brief. | False events fall away while known true transitions remain. |
 | A slow transition gives a poor response | Try a longer positive half-window or more ramp points, one at a time. | The response matches the visible change; recheck width and prominence. |
 | Events cluster near a setup, movement, or warming segment | Fix cell placement or use analysis markers to exclude the unwanted segment. | Retained intervals still include the full transitions of interest. |
@@ -149,8 +161,8 @@ These changes update the event table without recalculating brightness. They clea
 | Descriptive sample fields | Check the updated export information; no new image analysis is needed. |
 | Zoom, number of displayed images, or plot colors | No new measurements are needed. |
 
-**Rerunning replaces manual freeze corrections and clears temperature/count results.** Use separate session files when comparing an earlier reviewed result with a new run.
+**A rerun replaces manual corrections for the affected cells and clears temperature/count results.** Save a separate session to keep an earlier reviewed result.
 
-Save the session to retain annotations and result tables. Freeze-finding parameters are global Preferences; the session does not store a separate detector-settings snapshot. Record the detector values, video brightness source, and app version alongside the run if you need to reproduce it later.
+Save the session to retain annotations, result tables and the settings used for completed runs. When cells have different settings, select one cell to see its recorded method and signal. Older sessions may lack this information.
 
 Use **File → Output Results** to export the tables you need. See [Output Reference](Output-Reference.md) for exact columns, missing values, and the difference between frame rows, freeze events, and temperature cycles.

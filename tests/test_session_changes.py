@@ -13,9 +13,12 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 import Icescopy as icescopy_module
 from Icescopy import IceScopy
+from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QImage
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from icescopy_cell_items import CellSnapshot
+from icescopy_cell import finder_for_cells, merge_selected_results
 from icescopy_session_io import session_content_fingerprint
 
 
@@ -40,9 +43,9 @@ class SessionChangesTests(unittest.TestCase):
         self.window.deleteLater()
         self.app.processEvents()
 
-    def load_images(self):
+    def load_images(self, widths=(80, 100, 120)):
         paths = []
-        for index, width in enumerate((80, 100, 120)):
+        for index, width in enumerate(widths):
             path = self.root / f"frame_{index:03d}.png"
             image = QImage(width, 60, QImage.Format_RGB32)
             image.fill(QColor(40 + index * 20, 40, 40))
@@ -253,6 +256,301 @@ class SessionChangesTests(unittest.TestCase):
         self.save()
         with patch.object(icescopy_module, "session_content_fingerprint", side_effect=ValueError("invalid data")):
             self.assertTrue(self.window.has_unsaved_session_changes())
+
+    def test_tuning_in_dock_runs_all_circles_without_a_selection_and_keeps_defaults(self):
+        w = self.window
+        w.show()
+        w.show_freeze_finding()
+        panel = w.finder_panel
+        self.assertFalse(panel.run_button.isEnabled())
+        plot = w.grayscale_plot_widget.plot_widget
+        self.assertIs(panel.finder_preview.chart, plot)
+        self.assertTrue(w.grayscale_plot_dock.isAncestorOf(panel.settings))
+        self.assertFalse(w.tool_options_dock.isAncestorOf(panel.settings))
+        w.grayscale_plot_dock.hide()
+        self.load_images()
+        w.cell_controller.add_single_cell((20., 20.), (20., 20.), 5.)
+        w.show_freeze_finding()
+        panel.finder_preview.reveal_settings.trigger()
+        self.assertFalse(panel.settings.isVisible())
+        panel.finder_preview.reveal_settings.trigger()
+        self.assertTrue(panel.settings.isVisible())
+        self.assertFalse(panel.finder_preview.selection)
+        self.assertTrue(panel.run_button.isEnabled())
+        panel.freeze_method_field.setCurrentIndex(1)
+        panel.optical_fields["OpticalThreshold"].setValue(1.25)
+        self.assertIn("Frame differencing (spatial SD)", w.run_analysis_action.toolTip())
+        with patch.object(w, "show_analysis_failure_dialog") as failed:
+            panel.run_button.click()
+            self.assertIsNotNone(w.worker)
+            self.assertTrue(w.worker.wait(5000))
+            self.app.processEvents()
+            failed.assert_not_called()
+        self.assertEqual(w.analysis_finder["parameters"]["threshold"], 1.25)
+        self.assertEqual(w.freeze_finder_method, "grayscale")
+        self.assertEqual(w.optical_settings.threshold, 0.80)
+        self.assertIs(panel.finder_preview.chart, plot)
+        self.assertTrue(panel.isVisible())
+        self.assertIn("Frame differencing", w.run_analysis_action.toolTip())
+        w.show_freeze_finding()
+        # This series changes width from 80 to 120 pixels. The current crop
+        # changed with it, so cached pixel measurements are no longer valid.
+        self.assertIsNone(panel.finder_preview.batch)
+        self.assertFalse(panel.preview_timer.isActive())
+        self.assertEqual(panel.optical_fields["OpticalThreshold"].value(), 1.25)
+        panel.reset_finder_button.click()
+        self.assertEqual(panel.optical_fields["OpticalThreshold"].value(), 0.80)
+        self.assertEqual(w.analysis_finder["parameters"]["threshold"], 1.25)
+
+    def test_older_grayscale_run_matches_automatic_refinement_without_changing_saved_metadata(self):
+        old = {"method": "grayscale", "parameters": {"width": 5}}
+        new = {"method": "grayscale", "parameters": {"width": 5, "onset_mode": "auto"}}
+        combined = {"method": "mixed", "by_cell": {"2": old, "3": new}}
+        self.assertEqual(finder_for_cells(old, [2]), new)
+        self.assertEqual(finder_for_cells(combined, [2, 3]), new)
+        self.assertNotIn("onset_mode", old["parameters"])
+        new["parameters"]["onset_mode"] = "off"
+        self.assertEqual(finder_for_cells(combined, [2, 3]), {"method": "mixed"})
+
+    def test_grayscale_refinement_preview_selected_run_and_reopen_agree(self):
+        w = self.window
+        paths = []
+        levels = [200] * 18 + [196, 190, 184, 175, 160, 144, 126, 110] + [100] * 24
+        for i, level in enumerate(levels):
+            path = self.root / f"frame_{i:03d}.png"
+            image = QImage(80, 60, QImage.Format_RGB32)
+            image.fill(QColor(level, level, level))
+            self.assertTrue(image.save(str(path)))
+            paths.append(str(path))
+        w.session_active = True
+        w.load_aux(paths)
+        w.show()
+        first, second = [w.cell_controller.add_single_cell((x, 20.), (x, 20.), 5.) for x in (20., 50.)]
+        w.show_freeze_finding()
+        panel = w.finder_panel
+        preview = panel.finder_preview
+
+        def run(button):
+            button.click()
+            self.assertTrue(w.worker.wait(5000))
+            self.app.processEvents()
+            return {row[0]: int(row[1]) for row in w.freeze_results_rows}
+
+        initial = {f"cell_{first}": 22, f"cell_{second}": 22}
+        self.assertEqual(run(panel.run_button), initial)
+        w.reselect_cell_ids([first])
+        self.assertEqual(preview.events, [22])
+        panel.set_onset_mode("off")
+        self.assertEqual(preview.events, [23])
+        self.assertIn("Filtered peak", preview.proposed_key.toolTip())
+        panel.set_onset_mode("relative")
+        panel.onset_percent_field.setValue(25)
+        self.assertEqual(preview.events, [19])
+        self.assertIn("25%", preview.proposed_key.toolTip())
+        self.assertEqual({row[0]: int(row[1]) for row in w.freeze_results_rows}, initial)
+        self.assertFalse(panel.preview_timer.isActive())
+        self.assertEqual(run(panel.selected_button), {**initial, f"cell_{first}": 19})
+        destination = self.save()
+        self.assertTrue(w.open_session_file_path(destination))
+        w.show_freeze_finding()
+        w.reselect_cell_ids([second])
+        self.assertEqual(panel.onset_mode_field.currentData(), "auto")
+        w.reselect_cell_ids([first])
+        self.assertEqual(panel.onset_mode_field.currentData(), "relative")
+        self.assertEqual(panel.onset_percent_field.value(), 25)
+        self.assertEqual(preview.events, [19])
+
+    def test_full_run_supplies_previews_until_circle_geometry_changes(self):
+        w = self.window
+        self.load_images(widths=(80,) * 10)
+        w.show()
+        ids = [w.cell_controller.add_single_cell((x, 20.), (x, 20.), 5.) for x in (20., 40.)]
+        w.show_freeze_finding()
+        panel = w.finder_panel
+        panel.freeze_method_field.set_method("optical")
+        panel.run_button.click()
+        self.assertTrue(w.worker.wait(5000))
+        self.app.processEvents()
+        w.show_freeze_finding()
+        preview = panel.finder_preview
+        for cell in ids:
+            w.reselect_cell_ids([cell])
+            self.assertIs(preview.images, w.preview_batch.images[f"cell_{cell}"])
+            self.assertFalse(panel.preview_timer.isActive())
+        w.cell_items[0].circle_sizes += 1
+        panel.refresh_context()
+        self.assertIsNone(preview.batch)
+        self.assertTrue(panel.preview_timer.isActive())
+
+    def test_selected_rerun_replaces_old_scores_and_rejects_mismatched_frames(self):
+        previous = dict(
+            grayscale_results_headers=["file_name", "cell_1_grayscale", "cell_11_grayscale",
+                                       "cell_1_spatial_sd", "cell_11_spatial_sd"],
+            grayscale_results_rows=[["a", "80", "100", "2.5", "1.5"]],
+            freeze_results_headers=["cell", "image_index", "image_name"],
+            freeze_results_rows=[["cell_1", "0", "a"], ["cell_11", "0", "a"]],
+            analysis_finder={"method": "optical"},
+        )
+        worker = Mock(
+            grayscale_result_headers=["file_name", "cell_1_grayscale"],
+            grayscale_result_rows=[["b", "75"]],
+            freeze_result_headers=previous["freeze_results_headers"],
+            freeze_result_rows=[["cell_1", "0", "a"]],
+            analysis_finder={"method": "grayscale"},
+        )
+        with self.assertRaisesRegex(ValueError, "frame order"):
+            merge_selected_results(worker, previous)
+        worker.grayscale_result_rows[0][0] = "a"
+        merge_selected_results(worker, previous)
+        self.assertEqual(worker.grayscale_result_headers, ["file_name", "cell_1_grayscale",
+                                                           "cell_11_grayscale", "cell_11_spatial_sd"])
+        self.assertEqual(worker.grayscale_result_rows, [["a", "75", "100", "1.5"]])
+        self.assertEqual(worker.freeze_result_rows, previous["freeze_results_rows"])
+        self.assertEqual(finder_for_cells(worker.analysis_finder, [11])["method"], "optical")
+        self.assertEqual(finder_for_cells(worker.analysis_finder, [1])["method"], "grayscale")
+        self.assertEqual(previous["grayscale_results_rows"][0][1], "80")
+
+    def test_drag_current_frame_uses_the_timeline_and_commits_one_navigation(self):
+        w = self.window
+        self.load_images(widths=[80] * 12)
+        w.resize(1400, 940)
+        w.show()
+        cell = w.cell_controller.add_single_cell((20., 20.), (20., 20.), 5.)
+        w.grayscale_results_headers = ["file_name", f"cell_{cell}_grayscale"]
+        w.grayscale_results_rows = [[name, str(150 + i)] for i, name in enumerate(w.imageNames)]
+        w.freeze_results_rows = [[f"cell_{cell}", "2", w.imageNames[2]]]
+        w.show_freeze_finding()
+        w.reselect_cell_ids([cell])
+        w.navigate_to_image(2)
+        self.app.processEvents()
+        preview = w.finder_panel.finder_preview
+        chart = preview.chart
+        marker = preview.plot.current_frame_line
+        self.assertTrue(marker._at_mark)
+        self.assertLess(marker.geometry().bottom(), chart.height())
+        history = w.undo_stack.index()
+        marks = copy.deepcopy(w.freeze_results_rows)
+
+        def point(frame):
+            location = chart.getViewBox().mapViewToScene(QPointF(frame, 155))
+            return chart.mapFromScene(location)
+
+        viewport = chart.viewport()
+        # The plot still spans the recording when the main slider is zoomed in.
+        w.image_slider.setRange(0, 4)
+        QTest.mousePress(viewport, Qt.LeftButton, pos=point(2))
+        self.assertTrue(w.image_slider.isSliderDown())
+        QTest.mouseMove(viewport, point(4))
+        self.assertEqual(preview.current_frame, 4)
+        self.assertEqual(w.image_slider.sliderPosition(), 4)
+        QTest.mouseMove(viewport, point(8))
+        QTest.mouseRelease(viewport, Qt.LeftButton, pos=point(8))
+        self.app.processEvents()
+        self.assertFalse(w.image_slider.isSliderDown())
+        self.assertEqual(w.image_index, 8)
+        self.assertEqual(preview.current_frame, 8)
+        self.assertEqual(w.image_slider.maximum() - w.image_slider.minimum(), 4)
+        self.assertEqual(w.undo_stack.index(), history + 1)
+        self.assertEqual(w.freeze_results_rows, marks)
+        w.undo_stack.undo()
+        self.assertEqual(w.image_index, 2)
+        w.image_slider.setRange(0, 4)
+        self.app.processEvents()
+        QTest.mouseClick(viewport, Qt.LeftButton, pos=point(5))
+        self.app.processEvents()
+        self.assertEqual(w.image_textbox.text(), "5")
+        w.image_textbox.setText("10")
+        QTest.keyClick(w.image_textbox, Qt.Key_Return)
+        self.app.processEvents()
+        self.assertEqual(w.image_index, 10)
+        self.assertEqual(preview.current_frame, 10)
+        self.assertEqual(preview.plot.current_frame_line.value(), 10)
+        self.assertEqual(w.freeze_results_rows, marks)
+
+    def test_rerun_selection_keeps_other_measurements_marks_and_history(self):
+        w = self.window
+        self.load_images()
+        w.show()
+        ids = [w.cell_controller.add_single_cell((x, 20.), (x, 20.), 5.) for x in (20., 40., 60.)]
+        labels = [f"cell_{i}" for i in ids]
+        w.grayscale_results_headers = ["file_name"] + [f"{label}_grayscale" for label in labels]
+        w.grayscale_results_rows = [[name, "10", "11", "12"] for name in w.imageNames]
+        w.freeze_results_headers = ["cell", "image_index", "image_name"]
+        w.freeze_results_rows = [[label, "1", w.imageNames[1]] for label in labels]
+        w.update_results_tables()
+        before = w.capture_data_state()
+        w.navigate_to_image(1)
+        w.show_freeze_finding()
+        panel = w.finder_panel
+        self.assertFalse(panel.selected_button.isEnabled())
+        w.outputData(selected_only=True)
+        self.assertFalse(w.output_state)
+        w.reselect_cell_ids(ids[:2])
+        self.assertEqual(panel.finder_preview.selection, tuple(ids[:2]))
+        panel.freeze_method_field.setCurrentIndex(1)
+        panel.optical_fields["OpticalHistoryFrames"].setValue(1)
+        self.assertTrue(panel.selected_button.isEnabled())
+        history = w.undo_stack.index()
+        panel.selected_button.click()
+        w.selection_progress.cancel()
+        self.assertTrue(w.worker.wait(5000))
+        self.app.processEvents()
+        self.assertIsNone(w.selection_progress)
+        self.assertEqual(w.undo_stack.index(), history)
+        self.assertEqual(w.freeze_results_rows, before["freeze_results_rows"])
+        self.assertEqual(w.grayscale_results_rows, before["grayscale_results_rows"])
+        with patch.object(w, "show_analysis_failure_dialog") as failed:
+            panel.selected_button.click()
+            self.assertEqual({item.cell_id for group in w.worker.list_of_cell_items for item in group}, set(ids[:2]))
+            self.assertTrue(w.worker.wait(5000))
+            self.app.processEvents()
+            failed.assert_not_called()
+        self.assertEqual(w.undo_stack.index(), history + 1)
+        self.assertEqual(w.image_index, 1)
+        self.assertEqual(w.grayscale_plot_widget.cell_ids, ids[:2])
+        self.assertEqual(w.freeze_results_rows, before["freeze_results_rows"][2:])
+        self.assertEqual([r[3] for r in w.grayscale_results_rows], ["12"] * 3)
+        self.assertEqual(w.cell_records_by_id[ids[2]].freeze_event_indices, [1])
+        self.assertEqual(finder_for_cells(w.analysis_finder, ids[:2])["method"], "optical")
+        self.assertEqual(finder_for_cells(w.analysis_finder, ids[2:]), {})
+        self.assertTrue(w.grayscale_plot_widget.optical)
+        w.reselect_cell_ids(ids)
+        self.assertTrue(w.grayscale_plot_widget.mixed)
+        self.assertFalse(w.grayscale_plot_widget.plot_item.getAxis("right").isVisible())
+        w.reselect_cell_ids(ids[2:])
+        self.assertFalse(w.grayscale_plot_widget.optical)
+        w.undo_stack.undo()
+        self.assertIsNone(w.analysis_finder)
+        self.assertEqual(w.grayscale_results_rows, before["grayscale_results_rows"])
+        self.assertEqual(w.freeze_results_rows, before["freeze_results_rows"])
+        w.undo_stack.redo()
+        after = w.capture_data_state()
+        path = self.save()
+        self.assertTrue(w.open_session_file_path(path))
+        self.assertEqual(w.analysis_finder, after["analysis_finder"])
+        self.assertEqual(w.grayscale_results_rows, after["grayscale_results_rows"])
+        self.assertEqual(w.freeze_results_rows, after["freeze_results_rows"])
+
+    def test_optical_run_survives_session_and_data_history(self):
+        self.load_images()
+        before = self.window.capture_data_state()
+        run = {"method": "optical", "ranges": [[0, 2]], "parameters": {
+            "threshold": 1.25, "history": 1, "persistence": 1, "reset": 0, "sigma": 0,
+        }}
+        self.window.analysis_finder = run
+        self.window.grayscale_results_headers = ["file_name", "cell_0_grayscale", "cell_0_spatial_sd"]
+        rows = [["frame_000.png", "100", "nan"], ["frame_001.png", "100", "1.8"],
+                ["frame_002.png", "100", "1.4"]]
+        self.window.grayscale_results_rows = rows
+        self.window.push_data_history("Run Analysis", before)
+        self.window.undo_stack.undo()
+        self.assertIsNone(self.window.analysis_finder)
+        self.window.undo_stack.redo()
+        self.assertEqual(self.window.analysis_finder, run)
+        destination = self.save()
+        self.assertTrue(self.window.open_session_file_path(destination))
+        self.assertEqual(self.window.analysis_finder, run)
+        self.assertEqual(self.window.grayscale_results_rows, rows)
 
     def test_unset_crop_roundtrip_keeps_full_size_on_differently_sized_frames(self):
         self.load_images()

@@ -11,7 +11,7 @@ Menu names below follow the application labels. macOS can place **About** and **
 | **Icescopy / IceScopy** | About and Preferences |
 | **File** | New/open/save session, metadata, outputs, image/video sources, relink, remove/clear, sort |
 | **Edit** | Undo/Redo, drawing and image-edit tools, Sample Catalog Manager |
-| **Analysis** | Run Analysis and Import Temperature Data |
+| **Analysis** | Run Analysis, Freeze Finding and Import Temperature Data |
 | **Window** | Window size, one/two/three-image views, layout, and panel visibility |
 
 The toolbar provides shortcuts to these actions. Hover over an icon for its tooltip. Tool selection and comparison-view selection are separate: one active editing tool can coexist with one active image-count button.
@@ -28,7 +28,7 @@ Show or hide panels through **Window**. Closing a panel hides it rather than del
 | **Tool Options** | Controls for the current tool; in Cursor mode, selected-cell information, freeze frames, and sample assignment |
 | **Cells** | Find and select cells by their listed identity rather than locating a small circle in the image |
 | **Sample Catalog** | Expand samples and edit their descriptive fields |
-| **Grayscale Plot** | Compare selected-cell brightness, the processed detection signal, events, and the current frame |
+| **Freeze Finding** | Tune the detector, compare recorded and proposed events, and rerun selected cells or all cells |
 | **Results Tables** | Inspect available measurement, freeze-event, and temperature-count tables |
 | **Console** | Read operation messages and errors |
 

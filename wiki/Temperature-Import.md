@@ -231,7 +231,7 @@ Apply blank correction later in your INP analysis toolkit. Previously saved resu
 
 Leave **Reset After Warmed To (°C)** **Off** for a single cycle. For repeated cycles, select a threshold reached during the warming stage and inspect the resulting cycle boundaries.
 
-The first cycle is numbered **0** in stored and exported data. The [Cells event selector](Annotation-Workflow.md#review-a-selected-cells-freeze-events) displays it as **Cycle 1**. A later cycle begins at a temperature reading that crosses from below the threshold to at least the threshold, provided the warm-up is large enough. The additional **Cycle Warm-Up Hysteresis (°C)** setting is in **Preferences → Analysis → Freeze Finding**, with bundled default **0.02 °C** and allowed range **0.00–10.00 °C**.
+The first cycle is numbered **0** in stored and exported data. The [Cells event selector](Annotation-Workflow.md#review-a-selected-cells-freeze-events) displays it as **Cycle 1**. A later cycle begins at a temperature reading that crosses from below the threshold to at least the threshold, provided the warm-up is large enough. The additional **Cycle Warm-Up Hysteresis (°C)** setting is in **Preferences → Analysis → Temperature and cycles**, with bundled default **0.02 °C** and allowed range **0.00–10.00 °C**.
 
 The implemented warm-up check compares the crossing temperature with the minimum reached during the preceding below-threshold segment. The rise must be at least the hysteresis value. It does not require reaching `threshold + hysteresis`.
 
@@ -250,7 +250,7 @@ Cycles come from the temperature record. They are independent of the analysis in
 
 ## Last image and warming
 
-Every importer has two **Rows** settings. Both are on by default. Their defaults are in **Preferences → Analysis → Freeze Finding**, and the choice made for an import is kept when its counts are rebuilt later.
+Every importer has two **Rows** settings. Both are on by default. Their defaults are in **Preferences → Analysis → Temperature and cycles**, and the choice made for an import is kept when its counts are rebuilt later.
 
 - **Stop at the last loaded image** leaves out CSU .dat records logged after the last record that matches a loaded image, such as a picture taken after the stage warmed back up. Standard, UTK, TAMU, and PKU tables have one row per loaded frame, so the box is shown checked and cannot be changed.
 - **Leave out warming** works within each cycle, after cycles are found. Once the cycle has gone below 0 °C, a row is left out when its temperature is more than the **Warming Tolerance (°C)** (default **0.2 °C**) above the coldest reading so far in that cycle. Readings before the cycle goes below 0 °C are kept, and the tolerance keeps sensor jitter during cooling. Frozen counts are cumulative, so a freeze event on a left-out row appears in the next kept row. A warning names any sample whose events fall after a cycle's last kept row.

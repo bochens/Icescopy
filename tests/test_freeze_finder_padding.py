@@ -18,6 +18,38 @@ from icescopy_freezfinder import (  # noqa: E402
 
 
 class FreezeFinderPaddingTests(unittest.TestCase):
+    def test_onset_choices_for_a_gradual_step_in_either_direction(self):
+        raw = np.r_[np.full(18, 200.), 196, 190, 184, 175, 160, 144, 126, 110, np.full(24, 100.)]
+        for brightening in (False, True):
+            signal = 255 - raw if brightening else raw
+            def marks(**options):
+                return compute_freeze_event_indexes(signal, detect_brightening=brightening, **options).tolist()
+
+            self.assertEqual(marks(), [22])
+            self.assertEqual(marks(onset_mode="auto", onset_percent=1), [22])
+            self.assertEqual(marks(onset_mode="off"), [23])
+            # The largest change is 18. A change of exactly 9 qualifies at 50%.
+            for percent, frame in ((1, 18), (50, 21), (51, 22), (100, 24)):
+                self.assertEqual(marks(onset_mode="relative", onset_percent=percent), [frame])
+
+    def test_peak_rounding_and_relative_onsets_keep_frame_numbers_across_gaps(self):
+        raw = np.r_[np.full(18, 200.), 196, 190, 184, 175, 160, 144, 126, 110, np.full(24, 100.)]
+        signal = np.r_[raw, np.nan, np.full(20, 50.), np.full(20, 20.)]
+        indexes = list(range(300, 300 + len(signal)))
+        names = [f"image_{i}" for i in indexes]
+        for mode, first in (("off", 323), ("relative", 321)):
+            rows, _ = compute_freeze_result_rows(
+                names, None, signal, onset_mode=mode, onset_percent=50, frame_indexes=indexes,
+            )
+            self.assertEqual(rows, [["cell_0", str(i), f"image_{i}"] for i in (first, 371)])
+
+    def test_invalid_refinement_settings_are_reported(self):
+        with self.assertRaises(ValueError):
+            compute_freeze_event_indexes([1, 2], onset_mode="unknown")
+        for percent in (0, 101, np.nan):
+            with self.assertRaises(ValueError):
+                compute_freeze_event_indexes([1, 2], onset_mode="relative", onset_percent=percent)
+
     def test_long_windows_locate_the_actual_step_for_both_polarities(self):
         # Zero uses a pattern twice as long as the padded signal. Also cover
         # explicit windows on either side of the pattern/signal length boundary.

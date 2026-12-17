@@ -155,6 +155,7 @@ def build_session_payload(main_window):
 
     payload = {
         "schema_version": SESSION_SCHEMA_VERSION,
+        "analysis_finder": getattr(main_window, "analysis_finder", None),
         "inp_analysis": main_window.inptk_panel.session_state() if hasattr(main_window, "inptk_panel") else {},
         "session_metadata": main_window.serialize_session_metadata(),
         "image_edit_state": main_window.serialize_image_edit_state(),
@@ -425,6 +426,7 @@ def build_restore_state(main_window, payload, grayscale_table, freeze_table, fre
         "last_standard_temperature_frame_interval_seconds": payload["last_standard_temperature_frame_interval_seconds"],
         "last_standard_temperature_temperature_unit": payload["last_standard_temperature_temperature_unit"],
         "grayscale_results_headers": grayscale_headers,
+        "analysis_finder": payload.get("analysis_finder"),
         "grayscale_results_rows": grayscale_rows,
         "freeze_results_headers": freeze_headers,
         "freeze_results_rows": freeze_rows,

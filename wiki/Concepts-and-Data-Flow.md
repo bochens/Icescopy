@@ -47,7 +47,7 @@ Changing the displayed frame does not itself mark a keyframe, define an analysis
 
 The brightness series measures the mean value inside a cell circle. Image adjustments, crop, geometry, and the selected grayscale source can affect that measurement. **Grayscale** represents image brightness; video **luma** is a brightness channel provided by the video format when available.
 
-Freeze finding transforms the series into a signal that emphasizes changes, then searches it for peaks. The dashed plot line is a processed detection signal, not another brightness measurement. Peak prominence and width describe this signal; they are not temperature thresholds or universal physical properties of freezing.
+**Mean grayscale convolution** searches for peaks or dips in a filtered brightness signal. **Frame differencing** compares the pixels in a circle with their recent average and measures the spatial standard deviation (SD) of those changes. The dashed plot line shows the signal for the selected method.
 
 A detected frame is a candidate to review against the visible droplet. Motion, lighting changes, and an incorrect circle can also cause brightness changes. Check representative clear, weak, and non-freezing cells when tuning. See [Analysis and Results](Analysis-and-Results.md).
 

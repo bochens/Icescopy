@@ -6,6 +6,17 @@ from xml.etree import ElementTree as ET
 from icescopy_frame_source import normalize_video_grayscale_mode
 from icescopy_sample_metadata import default_sample_metadata_schema, sample_metadata_schema_from_xml
 
+# Session files use stable keys, independently of the labels in the method menu.
+FINDER_METHODS = {
+    "grayscale": "Mean grayscale convolution",
+    "optical": "Frame differencing (spatial SD)",
+}
+ONSET_MODES = {
+    "auto": "Automatic",
+    "relative": "% of max change",
+    "off": "Off (peak)",
+}
+
 VISUAL_COLOR_KEYS = (
     "CircleDefaultColor", "CircleHoverColor", "CircleSelectedColor", "CircleEditColor",
     "CirclePressedColor", "GridPreviewOutlineColor", "GridPreviewFillColor",
@@ -44,6 +55,12 @@ def read_preference_values(path):
         "GridPitchWheelStep": (float, 0.1, 1000.0),
         "GridTiltWheelStep": (float, 0.1, 90.0),
         "FreezeFinderWidth": (float, 0.1, 100000.0),
+        "FreezeFinderOnsetPercent": (int, 1, 100),
+        "OpticalHistoryFrames": (int, 1, 1000),
+        "OpticalSigmaPixels": (float, 0.0, 20.0),
+        "OpticalThreshold": (float, 0.01, 255.0),
+        "OpticalPersistenceFrames": (int, 1, 1000),
+        "OpticalResetFrames": (int, 0, 10000),
         "FreezeFinderProminence": (float, 0.1, 1000000.0),
         "FreezeFinderHeadExtendPoints": (int, 0, 1000),
         "FreezeFinderTailExtendPoints": (int, 0, 1000),
@@ -75,6 +92,20 @@ def read_preference_values(path):
                 f"{key}: ignored {element.text!r}; expected a finite number "
                 f"from {minimum:g} to {maximum:g}."
             )
+
+    method = root.findtext("FreezeFinderMethod")
+    if method is not None:
+        if method in FINDER_METHODS:
+            preferences["FreezeFinderMethod"] = method
+        else:
+            warnings.append(f"Unknown freeze finding method {method!r}. Using mean grayscale.")
+
+    mode = root.findtext("FreezeFinderOnsetMode")
+    if mode is not None:
+        if mode in ONSET_MODES:
+            preferences["FreezeFinderOnsetMode"] = mode
+        else:
+            warnings.append(f"Unknown onset refinement mode {mode!r}. Using automatic refinement.")
 
     text_fields = (
         "InptkExecutablePath",

@@ -27,8 +27,9 @@ The first row is the header. There are no comment rows or source-folder line in 
 | `cell_<ID>_circle_x` | Cell-center x coordinate in source-image pixels. |
 | `cell_<ID>_circle_y` | Cell-center y coordinate in source-image pixels. |
 | `cell_<ID>_circle_radius` | Cell radius in source-image pixels. |
+| `cell_<ID>_spatial_sd` | Standard deviation of pixel changes for cells analyzed by frame differencing. |
 
-The four cell columns repeat for every cell represented in the analysis. Read the ID from each column name; do not assume that a cell's numeric ID equals its column position. Geometry describes the cell at that frame, including keyframe changes. Image zoom does not change these coordinates. Crop/rotation can transform the measurement area, but these geometry columns retain the source-image coordinates.
+The four brightness and geometry columns repeat for every cell represented in the analysis. Read the ID from each column name; do not assume that a cell's numeric ID equals its column position. Geometry describes the cell at that frame, including keyframe changes. Image zoom does not change these coordinates. Crop/rotation can transform the measurement area, but these geometry columns retain the source-image coordinates.
 
 Rows remain in loaded frame order. There is **no separate frame-index column** in this file: the first data row is frame 0, the second frame 1, and so on. Do not renumber after dropping missing rows if you need to join measurements to freeze events.
 

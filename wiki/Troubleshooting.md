@@ -84,8 +84,8 @@ Use separate session filenames if comparing automatic and manually reviewed resu
 1. Select an affected cell and inspect it before, during, and after the suspected event.
 2. Confirm the circle stays on the droplet. A change in background or a moving well can produce an apparent event.
 3. Check whether freezing makes the image brighter or darker.
-4. Open the Grayscale Plot and compare brightness with the dashed detection signal.
-5. Adjust one detector setting, save Preferences, rerun, and inspect both a clear event and a suspected false event.
+4. Open **Analysis → Freeze Finding** and compare brightness with the dashed detection signal.
+5. Adjust one setting and preview a clear event and a suspected false event. Use **Run on selected** to apply the change to those cells.
 
 Peak prominence measures how strongly a signal peak stands above its surroundings; width measures its extent in frames. Neither is a temperature cutoff. Start with the [tuning sequence and symptom table](Analysis-and-Results.md#review-and-tune-freeze-detection), rather than changing several controls at once.
 

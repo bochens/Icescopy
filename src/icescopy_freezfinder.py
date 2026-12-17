@@ -1,7 +1,7 @@
 import os
 import numpy as np
 from scipy import signal
-from icescopy_preferences import DEFAULT_PREFERENCE_VALUES
+from icescopy_preferences import DEFAULT_PREFERENCE_VALUES, ONSET_MODES
 
 DEFAULT_FREEZE_RESULT_HEADERS = [
     'cell',
@@ -15,7 +15,8 @@ DEFAULT_FREEZE_FINDER_HEAD_EXTEND_POINTS = DEFAULT_PREFERENCE_VALUES["FreezeFind
 DEFAULT_FREEZE_FINDER_TAIL_EXTEND_POINTS = DEFAULT_PREFERENCE_VALUES["FreezeFinderTailExtendPoints"]
 DEFAULT_CONVOLUTION_HALF_WINDOW_POINTS = DEFAULT_PREFERENCE_VALUES["ConvolutionHalfWindowPoints"]
 DEFAULT_CONVOLUTION_RAMP_POINTS = DEFAULT_PREFERENCE_VALUES["ConvolutionRampPoints"]
-DEFAULT_ONSET_DIFF_FRACTION = 0.5
+DEFAULT_ONSET_MODE = DEFAULT_PREFERENCE_VALUES["FreezeFinderOnsetMode"]
+DEFAULT_ONSET_PERCENT = DEFAULT_PREFERENCE_VALUES["FreezeFinderOnsetPercent"]
 DEFAULT_FREEZE_FINDER_DETECT_BRIGHTENING = DEFAULT_PREFERENCE_VALUES["FreezeFinderDetectBrightening"]
 
 
@@ -34,6 +35,8 @@ def compute_freeze_result_rows(
     interpolated_image_temps=None,
     correction_func=None,
     frame_indexes=None,
+    onset_mode=DEFAULT_ONSET_MODE,
+    onset_percent=DEFAULT_ONSET_PERCENT,
 ):
     freeze_result_rows = []
     peak_indexes_by_cell = []
@@ -71,6 +74,8 @@ def compute_freeze_result_rows(
                 convolution_half_window_points=convolution_half_window_points,
                 convolution_ramp_points=convolution_ramp_points,
                 detect_brightening=detect_brightening,
+                onset_mode=onset_mode,
+                onset_percent=onset_percent,
             )
             event_indexes.extend(
                 run_start + int(run_event_index)
@@ -127,7 +132,13 @@ def compute_freeze_event_indexes(
     convolution_half_window_points=DEFAULT_CONVOLUTION_HALF_WINDOW_POINTS,
     convolution_ramp_points=DEFAULT_CONVOLUTION_RAMP_POINTS,
     detect_brightening=DEFAULT_FREEZE_FINDER_DETECT_BRIGHTENING,
+    onset_mode=DEFAULT_ONSET_MODE,
+    onset_percent=DEFAULT_ONSET_PERCENT,
 ):
+    if onset_mode not in ONSET_MODES:
+        raise ValueError(f"Unknown onset refinement mode: {onset_mode!r}")
+    if onset_mode == "relative" and not 1 <= onset_percent <= 100:
+        raise ValueError("Onset change must be between 1 and 100 percent.")
     raw_grayscale = np.asarray(raw_grayscale, dtype=float)
     if raw_grayscale.size == 0:
         return np.array([], dtype=int)
@@ -152,9 +163,14 @@ def compute_freeze_event_indexes(
         width=width,
         prominence=prominence,
     )
+    max_frame_index = len(raw_grayscale) - 1
+    if onset_mode == "off":
+        # The even step filter centers a transition between frames. Use the
+        # first image on the new side of that transition, including at ties.
+        return np.clip(np.ceil(peaks + center_offset).astype(int), 0, max_frame_index)
+
     left_ips = peak_properties.get("left_ips", peaks.astype(float))
     right_ips = peak_properties.get("right_ips", peaks.astype(float))
-    max_frame_index = len(raw_grayscale) - 1
     event_indexes = [
         refine_event_index_from_raw_timeseries(
             raw_grayscale,
@@ -163,6 +179,7 @@ def compute_freeze_event_indexes(
             right_ip,
             center_offset,
             max_frame_index,
+            onset_diff_fraction=onset_percent / 100 if onset_mode == "relative" else None,
             detect_brightening=detect_brightening,
         )
         for peak_index, left_ip, right_ip in zip(peaks, left_ips, right_ips)
@@ -177,7 +194,7 @@ def refine_event_index_from_raw_timeseries(
     right_ip,
     center_offset,
     max_frame_index,
-    onset_diff_fraction=DEFAULT_ONSET_DIFF_FRACTION,
+    onset_diff_fraction=None,
     detect_brightening=DEFAULT_FREEZE_FINDER_DETECT_BRIGHTENING,
 ):
     search_start = max(0, int(np.floor(float(left_ip) + center_offset)) - 1)
@@ -199,7 +216,11 @@ def refine_event_index_from_raw_timeseries(
         return int(np.clip(np.floor(event_position), 0, max_frame_index))
 
     candidate_magnitudes = raw_diffs[candidate_indexes] if detect_brightening else -raw_diffs[candidate_indexes]
-    if candidate_magnitudes.size == 1:
+    if onset_diff_fraction is not None:
+        # Use the largest same-direction raw step in this peak's search window.
+        cutoff = onset_diff_fraction * candidate_magnitudes.max()
+        onset_local_index = int(candidate_indexes[np.flatnonzero(candidate_magnitudes >= cutoff)[0]])
+    elif candidate_magnitudes.size == 1:
         onset_local_index = int(candidate_indexes[0])
     else:
         # Split the candidate derivative magnitudes into two groups

@@ -49,10 +49,19 @@ class PreferenceLoadingTests(unittest.TestCase):
 
     def test_missing_freeze_preferences_use_bundled_values(self):
         result = self.load('<FreezeFinderWidth>12</FreezeFinderWidth>')
+        self.assertEqual(result["FreezeFinderOnsetMode"], "auto")
+        self.assertEqual(result["FreezeFinderOnsetPercent"], 50)
         self.assertEqual(result['FreezeFinderHeadExtendPoints'], 20)
         self.assertEqual(result['FreezeFinderWidth'], 12)
         self.assertEqual(self.load('<FreezeFinderHeadExtendPoints>0</FreezeFinderHeadExtendPoints>')
                          ['FreezeFinderHeadExtendPoints'], 0)
+
+    def test_invalid_onset_settings_fall_back_with_warnings(self):
+        result = self.load("<FreezeFinderOnsetMode>unknown</FreezeFinderOnsetMode>"
+                           "<FreezeFinderOnsetPercent>0</FreezeFinderOnsetPercent>")
+        self.assertEqual(result["FreezeFinderOnsetMode"], "auto")
+        self.assertEqual(result["FreezeFinderOnsetPercent"], 50)
+        self.assertEqual(len(result["_load_warnings"]), 2)
 
     def test_invalid_number_does_not_discard_other_settings(self):
         result = self.load(

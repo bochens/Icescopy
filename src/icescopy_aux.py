@@ -15,8 +15,6 @@ from PySide6.QtWidgets import (
     QPushButton,
     QComboBox,
     QDialogButtonBox,
-    QDoubleSpinBox,
-    QSpinBox,
     QCheckBox,
     QFrame,
     QColorDialog,
@@ -38,6 +36,7 @@ import os
 from pathlib import Path
 import traceback
 from time import perf_counter
+from dataclasses import asdict
 
 
 from icescopy_cell_items import CellCircle
@@ -55,6 +54,8 @@ from icescopy_freezfinder import (
     DEFAULT_FREEZE_FINDER_TAIL_EXTEND_POINTS,
     DEFAULT_FREEZE_FINDER_WIDTH,
     DEFAULT_FREEZE_FINDER_DETECT_BRIGHTENING,
+    DEFAULT_ONSET_MODE,
+    DEFAULT_ONSET_PERCENT,
     DEFAULT_FREEZE_RESULT_HEADERS,
     build_freeze_output_path,
     compute_freeze_result_rows,
@@ -67,6 +68,9 @@ from icescopy_image_edit import (
     crop_state_is_identity,
 )
 from icescopy_session_io import SORT_MODE_LABELS
+from icescopy_cell import merge_selected_results
+from icescopy_finder_panel import FinderFields
+from icescopy_optical_onset import OpticalTracker, optical_event_indexes
 from icescopy_paths import user_preferences_path, write_preferences_tree_atomic
 from icescopy_save_access import is_save_access_error, prompt_save_access
 from icescopy_version import __version__
@@ -397,6 +401,9 @@ class Image_analysis_thread(QThread):
         video_grayscale_mode=DEFAULT_VIDEO_GRAYSCALE_MODE,
         frame_source=None,
         analysis_frame_ranges=None,
+        optical_settings=None,
+        onset_mode=DEFAULT_ONSET_MODE,
+        onset_percent=DEFAULT_ONSET_PERCENT,
     ):
         super().__init__()
         self.filePath   = filePath
@@ -420,8 +427,14 @@ class Image_analysis_thread(QThread):
         self.convolution_half_window_points = convolution_half_window_points
         self.convolution_ramp_points = convolution_ramp_points
         self.freeze_finder_detect_brightening = bool(freeze_finder_detect_brightening)
+        self.onset_mode = onset_mode
+        self.onset_percent = onset_percent
         self.video_grayscale_mode = normalize_video_grayscale_mode(video_grayscale_mode)
         self.analysis_frame_ranges = list(analysis_frame_ranges or [])
+        self.optical_settings = optical_settings
+        self.previous_results = None
+        self.preview_batch = None
+        self.preview_only = False
         self.grayscale_result_headers = []
         self.grayscale_result_rows = []
         self.freeze_result_headers = list(DEFAULT_FREEZE_RESULT_HEADERS)
@@ -439,6 +452,8 @@ class Image_analysis_thread(QThread):
         self.analysis_traceback = ""
         try:
             self._run_analysis()
+            if self.previous_results is not None and not self.isInterruptionRequested():
+                merge_selected_results(self, self.previous_results)
         except Exception as err:
             self.analysis_error = err
             self.analysis_traceback = traceback.format_exc()
@@ -478,7 +493,31 @@ class Image_analysis_thread(QThread):
                 seen_cell_ids.add(cell_id)
                 ordered_cell_ids.append(cell_id)
         timing["setup_seconds"] = perf_counter() - setup_start
+        optical = self.optical_settings
+        self.analysis_finder = {
+            "method": "optical" if optical is not None else "grayscale",
+            "video_mode": self.video_grayscale_mode,
+            "ranges": timing["analysis_frame_ranges"],
+            "parameters": asdict(optical) if optical is not None else {
+                "width": self.freeze_finder_width,
+                "prominence": self.freeze_finder_prominence,
+                "head_extend_points": self.freeze_finder_head_extend_points,
+                "tail_extend_points": self.freeze_finder_tail_extend_points,
+                "convolution_half_window_points": self.convolution_half_window_points,
+                "convolution_ramp_points": self.convolution_ramp_points,
+                "detect_brightening": self.freeze_finder_detect_brightening,
+                "onset_mode": self.onset_mode,
+            },
+        }
+        if optical is None and self.onset_mode == "relative":
+            self.analysis_finder["parameters"]["onset_percent"] = self.onset_percent
+        scores = []
+        starts = {start for start, _ in analysis_frame_ranges}
+        trackers = None
         timing["cell_count"] = int(len(ordered_cell_ids))
+        batch = self.preview_batch
+        if batch is not None:
+            batch.prepare(frame_count, ordered_cell_ids)
 
         decoded_frame_iterator = iter(
             self.frame_source.iter_gray_arrays(
@@ -493,6 +532,8 @@ class Image_analysis_thread(QThread):
         progress_emit_seconds = 0.0
         frames_analyzed = 0
         while True:
+            if self.isInterruptionRequested():
+                return
             decode_start = perf_counter()
             try:
                 i, image_gray = next(decoded_frame_iterator)
@@ -525,8 +566,26 @@ class Image_analysis_thread(QThread):
             frame_prepare_seconds += perf_counter() - frame_prepare_start
 
             grayscale_mean_start = perf_counter()
-            gss_list = self.gray_scale_mean_from_array(i, image_gray, circle_pixel_positions, circle_sizes)
+            score_row = None
+            if optical is not None:
+                if trackers is None or i in starts:
+                    trackers = [
+                        OpticalTracker(optical, batch.images[f"cell_{cell_id}"].add if batch else None)
+                        for cell_id in ordered_cell_ids
+                    ]
+                score_row = np.full(len(ordered_cell_ids), np.nan)
+                if not self.preview_only:
+                    scores.append(score_row)
+            gss_list = self.gray_scale_mean_from_array(
+                i, image_gray, circle_pixel_positions, circle_sizes, trackers, score_row
+            )
             grayscale_mean_seconds += perf_counter() - grayscale_mean_start
+            if batch is not None:
+                batch.means[i] = gss_list
+                if optical is not None:
+                    batch.scores[i] = score_row
+            if self.preview_only:
+                continue
 
             table_append_start = perf_counter()
             file_name_list.append(file_name)
@@ -542,6 +601,8 @@ class Image_analysis_thread(QThread):
             self.analysis_done.emit(i, {'file_name': file_name, 'gss_list': gss_list})
             progress_emit_seconds += perf_counter() - progress_emit_start
 
+        if self.preview_only:
+            return
         timing.update(
             {
                 "frames_analyzed": int(frames_analyzed),
@@ -562,6 +623,8 @@ class Image_analysis_thread(QThread):
                 f'cell_{cell_id}_circle_y',
                 f'cell_{cell_id}_circle_radius',
             ])
+        if optical is not None:
+            self.grayscale_result_headers.extend(f'cell_{cell_id}_spatial_sd' for cell_id in ordered_cell_ids)
 
         analyzed_position_by_frame = {
             int(frame_index): position
@@ -584,6 +647,11 @@ class Image_analysis_thread(QThread):
                         str(circle_pixel_positions_table[analyzed_position][j][1]),
                         str(circle_radius_table[analyzed_position][j]),
                     ])
+            if optical is not None:
+                if analyzed_position is None:
+                    row.extend(["nan"] * len(ordered_cell_ids))
+                else:
+                    row.extend(str(float(value)) for value in scores[analyzed_position])
             self.grayscale_result_rows.append(row)
         timing["result_build_seconds"] = perf_counter() - result_build_start
 
@@ -620,17 +688,20 @@ class Image_analysis_thread(QThread):
                     continue
                 first_position = min(positions)
                 last_position = max(positions)
+                if optical is not None:
+                    for column, cell_id in enumerate(ordered_cell_ids):
+                        values = (scores[pos][column] for pos in positions)
+                        for onset in optical_event_indexes(values, optical):
+                            pos = positions[onset]
+                            self.freeze_result_rows.append([
+                                f"cell_{cell_id}", str(frame_index_list[pos]), file_name_list[pos],
+                            ])
+                    continue
                 segment_rows, _ = compute_freeze_result_rows(
                     file_name_list[first_position:last_position + 1],
                     image_datetime_array[first_position:last_position + 1],
                     image_grayscale_data[first_position:last_position + 1],
-                    width=self.freeze_finder_width,
-                    prominence=self.freeze_finder_prominence,
-                    head_extend_points=self.freeze_finder_head_extend_points,
-                    tail_extend_points=self.freeze_finder_tail_extend_points,
-                    convolution_half_window_points=self.convolution_half_window_points,
-                    convolution_ramp_points=self.convolution_ramp_points,
-                    detect_brightening=self.freeze_finder_detect_brightening,
+                    **self.analysis_finder["parameters"],
                     cell_ids=ordered_cell_ids,
                     frame_indexes=frame_index_list[first_position:last_position + 1],
                 )
@@ -647,7 +718,9 @@ class Image_analysis_thread(QThread):
         image_gray = self.frame_source.get_gray_array(frame_index)
         return self.gray_scale_mean_from_array(frame_index, image_gray, circle_pixel_positions, circle_sizes)
 
-    def gray_scale_mean_from_array(self, frame_index, image_gray, circle_pixel_positions, circle_sizes):
+    def gray_scale_mean_from_array(
+        self, frame_index, image_gray, circle_pixel_positions, circle_sizes, trackers=None, score_row=None
+    ):
         frame_key = self.frame_source.frame_key(frame_index)
         if image_gray is None:
             raise Exception(f"Unable to read frame: {frame_index}")
@@ -705,6 +778,8 @@ class Image_analysis_thread(QThread):
             image_patch = image_gray[top:bottom, left:right]
             gray_scale_mean = float(cv2.mean(image_patch, mask=patch_mask)[0])
             gss_list.append(gray_scale_mean)
+            if trackers is not None:
+                score_row[i] = trackers[i].measure(frame_index, image_gray, x, y, radius, roi_descriptor)
         
         return gss_list
 
@@ -854,7 +929,7 @@ class AboutDialog(QDialog):
         self.setLayout(layout)
 
 
-class PreferencesDialog(QDialog):
+class PreferencesDialog(QDialog, FinderFields):
     SAMPLE_FIELD_COLUMN_LABEL = 0
     SAMPLE_FIELD_COLUMN_KEY = 1
     SAMPLE_FIELD_COLUMN_TYPE = 2
@@ -968,14 +1043,7 @@ class PreferencesDialog(QDialog):
         self.radius_wheel_step_field = self.make_double_spinbox(0.1, 1000.0, self.pref_value("RadiusWheelStep"), 1)
         self.grid_pitch_wheel_step_field = self.make_double_spinbox(0.1, 1000.0, self.pref_value("GridPitchWheelStep"), 1)
         self.grid_tilt_wheel_step_field = self.make_double_spinbox(0.1, 90.0, self.pref_value("GridTiltWheelStep"), 1)
-        self.freeze_finder_width_field = self.make_double_spinbox(0.1, 100000.0, self.pref_value("FreezeFinderWidth"), 1)
-        self.freeze_finder_prominence_field = self.make_double_spinbox(0.1, 1000000.0, self.pref_value("FreezeFinderProminence"), 1)
-        self.freeze_finder_head_extend_points_field = self.make_spinbox(0, 1000, self.pref_value("FreezeFinderHeadExtendPoints"))
-        self.freeze_finder_tail_extend_points_field = self.make_spinbox(0, 1000, self.pref_value("FreezeFinderTailExtendPoints"))
-        self.convolution_half_window_points_field = self.make_spinbox(0, 100000, self.pref_value("ConvolutionHalfWindowPoints"))
-        self.convolution_ramp_points_field = self.make_spinbox(0, 1000, self.pref_value("ConvolutionRampPoints"))
-        self.freeze_finder_detect_brightening_field = QCheckBox("Detect freezing from brightening")
-        self.freeze_finder_detect_brightening_field.setChecked(bool(self.pref_value("FreezeFinderDetectBrightening")))
+        self.create_finder_fields()
         self.video_grayscale_mode_field = QComboBox()
         for value, label in VIDEO_GRAYSCALE_MODE_LABELS.items():
             self.video_grayscale_mode_field.addItem(label, value)
@@ -1046,13 +1114,16 @@ class PreferencesDialog(QDialog):
             self.radius_wheel_step_field,
             self.grid_pitch_wheel_step_field,
             self.grid_tilt_wheel_step_field,
+            *self.optical_fields.values(),
             self.freeze_finder_width_field,
             self.freeze_finder_prominence_field,
             self.freeze_finder_head_extend_points_field,
             self.freeze_finder_tail_extend_points_field,
             self.convolution_half_window_points_field,
             self.convolution_ramp_points_field,
-            self.freeze_finder_detect_brightening_field,
+            self.brightness_change,
+            self.onset_mode_field,
+            self.onset_percent_field,
             self.video_grayscale_mode_field,
             self.temperature_cycle_warmup_hysteresis_c_field,
             self.temperature_import_stop_at_last_image_field,
@@ -1140,20 +1211,6 @@ class PreferencesDialog(QDialog):
     def reset_page_scroll_position(self):
         if hasattr(self, "pages_scroll_area"):
             self.pages_scroll_area.verticalScrollBar().setValue(0)
-
-    def make_spinbox(self, minimum, maximum, value):
-        widget = QSpinBox()
-        widget.setRange(minimum, maximum)
-        widget.setValue(int(value))
-        return widget
-
-    def make_double_spinbox(self, minimum, maximum, value, decimals):
-        widget = QDoubleSpinBox()
-        widget.setRange(minimum, maximum)
-        widget.setDecimals(decimals)
-        widget.setSingleStep(0.1 if decimals else 1.0)
-        widget.setValue(float(value))
-        return widget
 
     def make_help_label(self, text):
         label = QLabel(text)
@@ -1603,130 +1660,81 @@ class PreferencesDialog(QDialog):
     def build_analysis_page(self):
         page = self.build_preferences_page(
             "Analysis",
-            "Control how grayscale timeseries are interpreted and how freezing events are reported.",
+            "Choose the default method and settings. To preview a cell, open Analysis → Freeze Finding.",
             [],
         )
-        page.content_layout.insertWidget(
-            2,
-            self.build_info_group_box(
-                "Grayscale",
-                [
-                    "Mean grayscale is measured inside each selected circle for every frame.",
-                    "The solid grayscale timeseries shows the raw mean grayscale signal. The dashed convolution timeseries is the edge-enhanced signal used to detect sudden freezing steps, whether they appear as darkening or brightening depending on the selected polarity.",
-                ],
+        layout = page.content_layout
+        layout.setSpacing(12)
+        method_bar = QWidget()
+        bar = QHBoxLayout(method_bar)
+        bar.setContentsMargins(0, 4, 0, 0)
+        title = QLabel("Default method")
+        title.setBuddy(self.freeze_method_field)
+        font = title.font()
+        font.setBold(True)
+        title.setFont(font)
+        bar.addWidget(title)
+        bar.addWidget(self.freeze_method_field)
+        bar.addStretch()
+        self.reset_finder_button = QPushButton("Restore factory values")
+        self.reset_finder_button.clicked.connect(self.reset_finder_defaults)
+        bar.addWidget(self.reset_finder_button)
+        layout.insertWidget(2, method_bar)
+        self.grayscale_group = self.build_grayscale_group()
+        self.optical_group = self.build_optical_group()
+        layout.insertWidget(3, self.grayscale_group)
+        layout.insertWidget(4, self.optical_group)
+        self.freeze_method_field.currentIndexChanged.connect(self.update_method_visibility)
+        self.update_method_visibility()
+        layout.insertWidget(5, self.build_section_separator())
+        layout.insertWidget(6, self.build_group_box("Video Grayscale", [
+            ("Video Grayscale Source", self.build_field_with_help(
+                self.video_grayscale_mode_field,
+                "Converted grayscale preserves the current behavior. Video luma plane can be faster for YUV video and falls back to converted grayscale when a usable luma plane is not available.",
+            )),
+        ]))
+        layout.insertWidget(7, self.build_group_box("Temperature and cycles", [
+            (
+                "Cycle Warm-Up Hysteresis (°C)",
+                self.build_field_with_help(
+                    self.temperature_cycle_warmup_hysteresis_c_field,
+                    "Extra warm-up required above the reset threshold before a new temperature cycle is created. Use this to ignore tiny threshold jitter such as 4.999 to 5.002 C.",
+                ),
             ),
-        )
-        page.content_layout.insertWidget(
-            3,
-            self.build_group_box(
-                "Video Grayscale",
-                [
-                    (
-                        "Video Grayscale Source",
-                        self.build_field_with_help(
-                            self.video_grayscale_mode_field,
-                            "Converted grayscale preserves the current behavior. Video luma plane can be faster for YUV video and falls back to converted grayscale when a usable luma plane is not available.",
-                        ),
-                    ),
-                ],
+            (
+                "Temperature Import Rows",
+                self.build_field_with_help(
+                    self.temperature_import_stop_at_last_image_field,
+                    "Default for temperature imports: leave out records logged after the last loaded image, such as a picture taken after the stage warmed up.",
+                ),
             ),
-        )
-        page.content_layout.insertWidget(
-            4,
-            self.build_group_box(
-                "Freeze Finding",
-                [
-                    (
-                        "Peak Width",
-                        self.build_field_with_help(
-                            self.freeze_finder_width_field,
-                            "Minimum event width in frames. Increase this to ignore narrow noisy dips.",
-                        ),
-                    ),
-                    (
-                        "Peak Prominence",
-                        self.build_field_with_help(
-                            self.freeze_finder_prominence_field,
-                            "How strongly the convolution dip must stand out from the surrounding baseline before it is accepted as freezing.",
-                        ),
-                    ),
-                    (
-                        "Front Extension Points",
-                        self.build_field_with_help(
-                            self.freeze_finder_head_extend_points_field,
-                            "Repeats the first grayscale value for this many extra points before convolution so drops at the start of the experiment can still be detected.",
-                        ),
-                    ),
-                    (
-                        "Tail Extension Points",
-                        self.build_field_with_help(
-                            self.freeze_finder_tail_extend_points_field,
-                            "Repeats the final grayscale value for this many extra points before convolution so drops at the end of the experiment can still be detected.",
-                        ),
-                    ),
-                    (
-                        "Convolution Half Window Points",
-                        self.build_field_with_help(
-                            self.convolution_half_window_points_field,
-                            "This is the kernel N: the number of positive points on the left and negative points on the right. Set 0 to keep the original whole-timeseries window.",
-                        ),
-                    ),
-                    (
-                        "Convolution Ramp Points",
-                        self.build_field_with_help(
-                            self.convolution_ramp_points_field,
-                            "Softens the step kernel near its center. Larger values better match gradual sloped darkening without changing the convolution implementation.",
-                        ),
-                    ),
-                    (
-                        "Detection Polarity",
-                        self.build_field_with_help(
-                            self.freeze_finder_detect_brightening_field,
-                            "Off detects sudden darkening as freezing. Turn this on when frozen wells become brighter so the app detects upward convolution peaks instead.",
-                        ),
-                    ),
-                    (
-                        "Cycle Warm-Up Hysteresis (°C)",
-                        self.build_field_with_help(
-                            self.temperature_cycle_warmup_hysteresis_c_field,
-                            "Extra warm-up required above the reset threshold before a new temperature cycle is created. Use this to ignore tiny threshold jitter such as 4.999 to 5.002 C.",
-                        ),
-                    ),
-                    (
-                        "Temperature Import Rows",
-                        self.build_field_with_help(
-                            self.temperature_import_stop_at_last_image_field,
-                            "Default for temperature imports: leave out records logged after the last loaded image, such as a picture taken after the stage warmed up.",
-                        ),
-                    ),
-                    (
-                        "",
-                        self.build_field_with_help(
-                            self.temperature_import_leave_out_warming_field,
-                            "Default for temperature imports: once a cycle is below 0 C, leave out readings warmer than its coldest reading so far plus the warming tolerance.",
-                        ),
-                    ),
-                    (
-                        "Warming Tolerance (°C)",
-                        self.build_field_with_help(
-                            self.temperature_warming_tolerance_c_field,
-                            "How far a reading may rise above the cycle's coldest reading before it counts as warming. Sensor jitter in CSU records stays below about 0.06 C.",
-                        ),
-                    ),
-                ],
+            (
+                "",
+                self.build_field_with_help(
+                    self.temperature_import_leave_out_warming_field,
+                    "Default for temperature imports: once a cycle is below 0 C, leave out readings warmer than its coldest reading so far plus the warming tolerance.",
+                ),
             ),
-        )
+            (
+                "Warming Tolerance (°C)",
+                self.build_field_with_help(
+                    self.temperature_warming_tolerance_c_field,
+                    "How far a reading may rise above the cycle's coldest reading before it counts as warming. Sensor jitter in CSU records stays below about 0.06 C.",
+                ),
+            ),
+        ]))
+        layout.insertWidget(3, self.method_hint)
         return page
 
     def build_timeseries_page(self):
         return self.build_preferences_page(
             "Timeseries",
-            "Tune the grayscale timeseries panel appearance, including timeseries palette and reference-line styling.",
+            "Choose colors and line widths for the Freeze Finding results plot.",
             [
                 ("Timeseries Appearance", [
                     ("Timeseries Palette", self.timeseries_palette_field),
                     ("Timeseries Line Width", self.timeseries_line_width_field),
-                    ("Convolution Line Width", self.timeseries_convolution_line_width_field),
+                    ("Detection Line Width", self.timeseries_convolution_line_width_field),
                 ]),
                 ("Reference Lines", [
                     ("Freeze Event Color", self.timeseries_freeze_line_color_field),
@@ -2099,13 +2107,18 @@ class PreferencesDialog(QDialog):
         SubElement(root, "RadiusWheelStep").text = str(self.radius_wheel_step_field.value())
         SubElement(root, "GridPitchWheelStep").text = str(self.grid_pitch_wheel_step_field.value())
         SubElement(root, "GridTiltWheelStep").text = str(self.grid_tilt_wheel_step_field.value())
+        SubElement(root, "FreezeFinderMethod").text = self.freeze_method_field.currentData()
+        for key, field in self.optical_fields.items():
+            SubElement(root, key).text = str(field.value())
         SubElement(root, "FreezeFinderWidth").text = str(self.freeze_finder_width_field.value())
         SubElement(root, "FreezeFinderProminence").text = str(self.freeze_finder_prominence_field.value())
         SubElement(root, "FreezeFinderHeadExtendPoints").text = str(self.freeze_finder_head_extend_points_field.value())
         SubElement(root, "FreezeFinderTailExtendPoints").text = str(self.freeze_finder_tail_extend_points_field.value())
         SubElement(root, "ConvolutionHalfWindowPoints").text = str(self.convolution_half_window_points_field.value())
         SubElement(root, "ConvolutionRampPoints").text = str(self.convolution_ramp_points_field.value())
-        SubElement(root, "FreezeFinderDetectBrightening").text = "true" if self.freeze_finder_detect_brightening_field.isChecked() else "false"
+        SubElement(root, "FreezeFinderDetectBrightening").text = "true" if self.brightness_change.currentData() else "false"
+        SubElement(root, "FreezeFinderOnsetMode").text = self.onset_mode_field.currentData()
+        SubElement(root, "FreezeFinderOnsetPercent").text = str(self.onset_percent_field.value())
         SubElement(root, "VideoGrayscaleMode").text = normalize_video_grayscale_mode(
             self.video_grayscale_mode_field.currentData()
         )

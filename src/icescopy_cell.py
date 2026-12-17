@@ -3,9 +3,87 @@ import re
 
 
 CELL_ANALYSIS_HEADER_RE = re.compile(
-    r"^cell_(\d+)_(?:grayscale|circle_x|circle_y|circle_radius)$"
+    r"^cell_(\d+)_(?:grayscale|circle_x|circle_y|circle_radius|spatial_sd)$"
 )
 CELL_ANALYSIS_LABEL_RE = re.compile(r"^cell_(\d+)$")
+
+
+def _recorded_settings(run):
+    # Grayscale runs saved before the refinement menu always used Automatic.
+    # Compare them as such when a selection combines old and rerun cells.
+    params = run.get("parameters")
+    if run.get("method") == "grayscale" and params is not None and "onset_mode" not in params:
+        return {**run, "parameters": {**params, "onset_mode": "auto"}}
+    return run
+
+
+def finder_for_cells(finder, cell_ids):
+    """Return the shared settings, or flag a selection with different detectors."""
+    finder = finder or {}
+    if "by_cell" not in finder:
+        return _recorded_settings(finder)
+    runs = [_recorded_settings(finder["by_cell"].get(str(cell_id), {})) for cell_id in cell_ids]
+    if runs and all(run == runs[0] for run in runs):
+        return runs[0]
+    return {"method": "mixed"}
+
+
+def merge_selected_results(worker, previous):
+    """Combine the worker's measured circles with untouched data before publishing."""
+    fresh = worker.grayscale_result_headers
+    targets = {match[1] for h in fresh if (match := CELL_ANALYSIS_HEADER_RE.fullmatch(h))}
+    labels = {f"cell_{cell_id}" for cell_id in targets}
+    old_headers = previous["grayscale_results_headers"]
+    old_rows = previous["grayscale_results_rows"]
+    # Keep column positions when possible. A grayscale rerun drops the old
+    # spatial score only for circles measured by this worker.
+    if old_rows:
+        if len(old_rows) != len(worker.grayscale_result_rows) or old_headers[0] != "file_name":
+            raise ValueError("Existing measurements do not match this recording. No results were changed.")
+        new_columns = {name: i for i, name in enumerate(fresh)}
+        keep = []
+        for i, name in enumerate(old_headers):
+            match = CELL_ANALYSIS_HEADER_RE.fullmatch(name)
+            if match and match[1] in targets and name not in new_columns:
+                continue
+            keep.append((name, i))
+        old_names = set(old_headers)
+        keep.extend((name, None) for name in fresh if name not in old_names)
+        columns = [(old, new_columns.get(name)) for name, old in keep]
+        rows = []
+        for old, new in zip(old_rows, worker.grayscale_result_rows):
+            if old[0] != new[0]:
+                raise ValueError("The frame order changed. No results were changed.")
+            rows.append([old[i] if j is None else new[j] for i, j in columns])
+        worker.grayscale_result_headers = [name for name, _ in keep]
+        worker.grayscale_result_rows = rows
+
+    old_marks = previous["freeze_results_rows"]
+    if old_marks and previous["freeze_results_headers"] != worker.freeze_result_headers:
+        raise ValueError("The saved freeze table has different columns. No results were changed.")
+    # Replace each circle in place, including when it no longer has an event.
+    # Keep the user's ordering for all the other marks.
+    replacements = {}
+    for row in worker.freeze_result_rows:
+        replacements.setdefault(row[0], []).append(row)
+    combined = []
+    ids = {m[1] for h in old_headers if (m := CELL_ANALYSIS_HEADER_RE.fullmatch(h))}
+    for row in old_marks:
+        if row[0] in labels:
+            combined.extend(replacements.pop(row[0], []))
+        else:
+            combined.append(row.copy())
+            match = CELL_ANALYSIS_LABEL_RE.fullmatch(row[0])
+            if match:
+                ids.add(match[1])
+    for new_marks in replacements.values():
+        combined.extend(new_marks)
+    worker.freeze_result_rows = combined
+    saved = previous["analysis_finder"]
+    runs = {key: finder_for_cells(saved, [key]) for key in ids - targets}
+    if any(run != worker.analysis_finder for run in runs.values()):
+        runs.update(dict.fromkeys(targets, worker.analysis_finder))
+        worker.analysis_finder = {"method": "mixed", "by_cell": runs}
 
 
 @dataclass
@@ -256,6 +334,12 @@ class CellStateManager:
 
         old_label = f"cell_{old_cell_id}"
         new_label = f"cell_{new_cell_id}"
+        finder = getattr(self.main_window, "analysis_finder", None) or {}
+        if "by_cell" in finder:
+            runs = dict(finder["by_cell"])
+            if str(old_cell_id) in runs:
+                runs[str(new_cell_id)] = runs.pop(str(old_cell_id))
+                self.main_window.analysis_finder = {**finder, "by_cell": runs}
         updated_freeze_rows = []
         for row in self.main_window.freeze_results_rows:
             copied_row = list(row)
@@ -381,6 +465,10 @@ class CellStateManager:
             self.main_window.freeze_results_rows = kept_freeze_rows
 
         if changed:
+            finder = getattr(self.main_window, "analysis_finder", None) or {}
+            if "by_cell" in finder:
+                runs = {key: run for key, run in finder["by_cell"].items() if int(key) not in deleted_set}
+                self.main_window.analysis_finder = {**finder, "by_cell": runs} if runs else None
             self.main_window.last_grayscale_output_path = None
             self.main_window.last_freeze_output_path = None
             self.sync_cell_analysis_from_results()
