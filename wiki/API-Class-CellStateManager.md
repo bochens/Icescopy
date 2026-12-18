@@ -3,7 +3,7 @@
 
 Keeps cell IDs, saved records, keyframes, and result-table labels consistent.
 
-[Module](API-Module-icescopy-cell.md) | [Source](../src/icescopy_cell.py#L50) | [API index](API-Reference.md)
+[Module](API-Module-icescopy-cell.md) | [Source](../src/icescopy_cell.py#L128) | [API index](API-Reference.md)
 
 **Bases:** `object`.
 
@@ -15,7 +15,7 @@ Declarations include `self` or `cls` as written in the source. Qt event handlers
 
 ### `allocate_cell_id`
 
-[Source](../src/icescopy_cell.py#L159)
+[Source](../src/icescopy_cell.py#L237)
 
 ```python
 def allocate_cell_id(self):
@@ -23,7 +23,7 @@ def allocate_cell_id(self):
 
 ### `rename_cell_id`
 
-[Source](../src/icescopy_cell.py#L198)
+[Source](../src/icescopy_cell.py#L276)
 
 ```python
 def rename_cell_id(self, old_cell_id, new_cell_id):
@@ -31,7 +31,7 @@ def rename_cell_id(self, old_cell_id, new_cell_id):
 
 ### `serialize_cell_records`
 
-[Source](../src/icescopy_cell.py#L75)
+[Source](../src/icescopy_cell.py#L153)
 
 ```python
 def serialize_cell_records(self):
@@ -39,7 +39,7 @@ def serialize_cell_records(self):
 
 ### `deserialize_cell_records`
 
-[Source](../src/icescopy_cell.py#L82)
+[Source](../src/icescopy_cell.py#L160)
 
 ```python
 def deserialize_cell_records(self, payload):
@@ -47,7 +47,7 @@ def deserialize_cell_records(self, payload):
 
 ### `sync_cell_analysis_from_results`
 
-[Source](../src/icescopy_cell.py#L290)
+[Source](../src/icescopy_cell.py#L374)
 
 ```python
 def sync_cell_analysis_from_results(self):
@@ -55,7 +55,7 @@ def sync_cell_analysis_from_results(self):
 
 ### `prune_analysis_results_for_deleted_cells`
 
-[Source](../src/icescopy_cell.py#L346)
+[Source](../src/icescopy_cell.py#L430)
 
 ```python
 def prune_analysis_results_for_deleted_cells(self, deleted_cell_ids):

@@ -22,13 +22,17 @@ The module inventory follows `pyproject.toml`. Explanations are curated; declara
 | [`icescopy_droplet_training_io`](API-Module-icescopy-droplet-training-io.md) | Reads annotated frames and linked images from Icescopy sessions for detector training. |
 | [`icescopy_neural_detection`](API-Module-icescopy-neural-detection.md) | Loads ONNX droplet models and runs CPU inference with optional guidance circles. |
 | [`icescopy_event_navigation`](API-Module-icescopy-event-navigation.md) | Provide shared freeze-event buttons and a Cells selector that retains the chosen cooling cycle. |
+| [`icescopy_finder_panel`](API-Module-icescopy-finder-panel.md) | Freeze Finding controls and background preview scheduling. |
+| [`icescopy_finder_preview`](API-Module-icescopy-finder-preview.md) | Recorded and proposed events, linked frame navigation and difference thumbnails. |
 | [`icescopy_frame_source`](API-Module-icescopy-frame-source.md) | A shared frame interface for images, video, and ordered video clips. |
 | [`icescopy_frameslider`](API-Module-icescopy-frameslider.md) | Timeline navigation, zoom, and marker drawing. |
 | [`icescopy_freeze_count_timeseries`](API-Module-icescopy-freeze-count-timeseries.md) | Build sample-group freeze counts matched to temperature records. |
 | [`icescopy_freeze_cycles`](API-Module-icescopy-freeze-cycles.md) | Preserve and validate imported cooling-cycle assignments for freeze-event review. |
-| [`icescopy_freezfinder`](API-Module-icescopy-freezfinder.md) | Numerical freeze-event detection. |
+| [`icescopy_freezfinder`](API-Module-icescopy-freezfinder.md) | Mean grayscale convolution, peak detection and optional onset refinement. |
 | [`icescopy_image_edit`](API-Module-icescopy-image-edit.md) | Shared image adjustments, rotated-crop geometry, and editing overlays. |
+| [`icescopy_optical_onset`](API-Module-icescopy-optical-onset.md) | Frame differencing and event detection from the spatial standard deviation of pixel changes. |
 | [`icescopy_paths`](API-Module-icescopy-paths.md) | Find and atomically save per-user preference files. |
+| [`icescopy_preferences`](API-Module-icescopy-preferences.md) | Default settings, method labels and validation of preference values. |
 | [`icescopy_save_access`](API-Module-icescopy-save-access.md) | Recognize save-access failures and present retry/save-copy recovery choices. |
 | [`icescopy_plot`](API-Module-icescopy-plot.md) | Render selected-cell grayscale curves, filtered curves, events, and the current frame. |
 | [`icescopy_sample_catalog`](API-Module-icescopy-sample-catalog.md) | Qt model, delegates, and panel actions for editing sample metadata. |

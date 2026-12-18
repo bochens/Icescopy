@@ -3,7 +3,7 @@
 
 Restores before/after analysis choices through the panel's undo stack.
 
-[Module](API-Module-icescopy-inptk-panel.md) | [Source](../src/icescopy_inptk_panel.py#L40) | [API index](API-Reference.md)
+[Module](API-Module-icescopy-inptk-panel.md) | [Source](../src/icescopy_inptk_panel.py#L41) | [API index](API-Reference.md)
 
 **Bases:** `QUndoCommand`.
 
@@ -15,7 +15,7 @@ Declarations include `self` or `cls` as written in the source. Qt event handlers
 
 ### `undo`
 
-[Source](../src/icescopy_inptk_panel.py#L46)
+[Source](../src/icescopy_inptk_panel.py#L47)
 
 ```python
 def undo(self):
@@ -23,7 +23,7 @@ def undo(self):
 
 ### `redo`
 
-[Source](../src/icescopy_inptk_panel.py#L49)
+[Source](../src/icescopy_inptk_panel.py#L50)
 
 ```python
 def redo(self):

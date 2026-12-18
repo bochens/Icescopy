@@ -3,7 +3,7 @@
 
 Paints the current-frame line over the plot at a supplied widget coordinate.
 
-[Module](API-Module-icescopy-plot.md) | [Source](../src/icescopy_plot.py#L9) | [API index](API-Reference.md)
+[Module](API-Module-icescopy-plot.md) | [Source](../src/icescopy_plot.py#L11) | [API index](API-Reference.md)
 
 **Bases:** `QWidget`.
 
@@ -13,7 +13,7 @@ Declarations include `self` or `cls` as written in the source. Qt event handlers
 
 ### `set_line_style`
 
-[Source](../src/icescopy_plot.py#L26)
+[Source](../src/icescopy_plot.py#L29)
 
 ```python
 def set_line_style(self, color, width):
@@ -21,15 +21,15 @@ def set_line_style(self, color, width):
 
 ### `set_frame_position`
 
-[Source](../src/icescopy_plot.py#L35)
+[Source](../src/icescopy_plot.py#L38)
 
 ```python
-def set_frame_position(self, frame_x, pixel_x):
+def set_frame_position(self, frame_x, pixel_x, at_mark=False):
 ```
 
 ### `clear_frame_position`
 
-[Source](../src/icescopy_plot.py#L47)
+[Source](../src/icescopy_plot.py#L51)
 
 ```python
 def clear_frame_position(self):

@@ -25,7 +25,7 @@ def build_session_payload(main_window):
 
 ### `migrate_session_payload`
 
-[Source](../src/icescopy_session_io.py#L290)
+[Source](../src/icescopy_session_io.py#L291)
 
 ```python
 def migrate_session_payload(payload):
@@ -33,7 +33,7 @@ def migrate_session_payload(payload):
 
 ### `build_restore_state`
 
-[Source](../src/icescopy_session_io.py#L364)
+[Source](../src/icescopy_session_io.py#L365)
 
 ```python
 def build_restore_state(main_window, payload, grayscale_table, freeze_table, freeze_count_timeseries_table):
@@ -41,7 +41,7 @@ def build_restore_state(main_window, payload, grayscale_table, freeze_table, fre
 
 ### `save_session_bundle`
 
-[Source](../src/icescopy_session_io.py#L468)
+[Source](../src/icescopy_session_io.py#L470)
 
 ```python
 def save_session_bundle(file_path, payload, grayscale_headers, grayscale_rows, freeze_headers, freeze_rows, freeze_count_timeseries_headers, freeze_count_timeseries_rows):
@@ -49,7 +49,7 @@ def save_session_bundle(file_path, payload, grayscale_headers, grayscale_rows, f
 
 ### `load_session_bundle`
 
-[Source](../src/icescopy_session_io.py#L547)
+[Source](../src/icescopy_session_io.py#L549)
 
 ```python
 def load_session_bundle(file_path):

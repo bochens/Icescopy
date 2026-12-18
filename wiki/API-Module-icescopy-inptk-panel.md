@@ -20,7 +20,7 @@ Coordinates sample groups, blank selection, temperature limits, count previews, 
 
 ### `concentration_unit`
 
-[Source](../src/icescopy_inptk_panel.py#L35)
+[Source](../src/icescopy_inptk_panel.py#L36)
 
 ```python
 def concentration_unit(unit):

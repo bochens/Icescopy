@@ -7,6 +7,9 @@
         "main"
       ],
       "classes": {
+        "StatusLabel": {
+          "summary": "Shortens a Windows status label to fit the available width and shows its full text on hover."
+        },
         "IcescopyApplication": {
           "summary": "Handles operating-system file-open events and defers session opening until the main window is available.",
           "details": "",
@@ -86,7 +89,7 @@
         },
         "Image_analysis_thread": {
           "summary": "Measures per-frame circular regions and builds grayscale and freeze-event tables in a Qt worker thread.",
-          "details": "The `analysis_done` signal reports frame progress, not completion of the whole run. Qt’s `finished` signal triggers result installation. Exceptions are retained in `analysis_error` and `analysis_traceback`; normal in-app analysis passes no output filename and keeps results in memory. Frames outside selected ranges remain `nan` rows in the grayscale table.",
+          "details": "The `analysis_done` signal reports frame progress. Selected runs merge the new results with untouched cells. Preview runs fill a temporary batch. Qt’s `finished` signal triggers result installation. Exceptions are retained in `analysis_error` and `analysis_traceback`; normal in-app analysis passes no output filename and keeps results in memory. Frames outside selected ranges remain `nan` rows in the grayscale table.",
           "methods": [
             "__init__",
             "run",
@@ -123,7 +126,10 @@
     "icescopy_cell": {
       "summary": "Cell identity, sample assignment, and analysis-record synchronization.",
       "details": "`CellRecord` contains identity and results, not geometry. Geometry lives in current and keyframe cell snapshots. `CellStateManager` updates the window-owned registry and related table labels. Read [Cell System](Cell-System.md) for the invariants.",
-      "functions": [],
+      "functions": [
+        "finder_for_cells",
+        "merge_selected_results"
+      ],
       "classes": {
         "CellRecord": {
           "summary": "Serializable per-cell identity, sample assignment, grayscale measurements, and freeze events.",
@@ -284,6 +290,50 @@
             "toggle_floating",
             "refresh_buttons"
           ]
+        }
+      }
+    },
+    "icescopy_finder_panel": {
+      "summary": "Freeze Finding controls and background preview scheduling.",
+      "details": "The dock and Preferences share the same method names, field ranges and units. The dock prepares a preview for the current recording and requests a selected-cell or full run only when the user applies the settings.",
+      "classes": {
+        "FinderScrollArea": {
+          "summary": "Rearranges the settings and plot as the dock width changes."
+        },
+        "FinderMethodPicker": {
+          "summary": "Maps the method menu to the keys used in sessions and preferences.",
+          "methods": ["set_method"]
+        },
+        "FinderFields": {
+          "summary": "Builds the shared method and onset refinement fields.",
+          "methods": ["create_finder_fields", "update_method_visibility"]
+        },
+        "FreezeFindingPanel": {
+          "summary": "Connects the current settings, cell selection, plot and run buttons.",
+          "details": "Preview workers operate on snapshots of the cell geometry. Check the current context and filter settings before using a completed batch.",
+          "methods": ["refresh_context", "prepare_previews", "finish_previews", "cancel_previews"]
+        }
+      }
+    },
+    "icescopy_finder_preview": {
+      "summary": "Recorded and proposed events, linked frame navigation and difference thumbnails.",
+      "details": "A batch can supply measurements for all cells. The plot displays proposals for the current selection. A single selected circle is required for the difference strip.",
+      "functions": ["preview_context"],
+      "classes": {
+        "DifferenceImages": {
+          "summary": "Stores compact signed pixel changes for the blue and red thumbnails. Detection uses the original scores.",
+          "methods": ["add", "pixmap"]
+        },
+        "PreviewBatch": {
+          "summary": "Allocates measurements and a shared thumbnail budget for one preview pass.",
+          "methods": ["prepare"]
+        },
+        "TraceKey": {
+          "summary": "Draws a plot symbol beside its label."
+        },
+        "FinderPreview": {
+          "summary": "Shows the selected histories, compares proposed and recorded events, and links the plot and thumbnails to the viewer.",
+          "methods": ["refresh_cells", "show_signal", "request_frame", "update_strip"]
         }
       }
     },
@@ -454,8 +504,8 @@
       "classes": {}
     },
     "icescopy_freezfinder": {
-      "summary": "Numerical freeze-event detection.",
-      "details": "Detection filters a grayscale series, searches peaks with the configured width/prominence, and refines event positions against the raw signal. Finite runs are processed separately so missing values do not bridge unmeasured gaps. The main application uses these functions through the analysis worker. `compute_freeze_result_rows()` returns event rows and per-cell event-index arrays. Its legacy temperature/correction arguments are not used by the current detection implementation; temperature matching occurs later in the import workflow.",
+      "summary": "Mean grayscale convolution, peak detection and optional onset refinement.",
+      "details": "Detection filters a grayscale series and searches for peaks or dips that meet the width and prominence criteria. Refinement can use the first large step, a percentage of the largest step, or the peak position itself. Finite runs are processed separately so missing values do not bridge unmeasured gaps. The main application uses these functions through the analysis worker. `compute_freeze_result_rows()` returns event rows and per-cell event-index arrays. Its legacy temperature/correction arguments are not used by the current detection implementation; temperature matching occurs later in the import workflow.",
       "functions": [
         "compute_freeze_result_rows",
         "compute_freeze_event_indexes",
@@ -464,6 +514,30 @@
         "compute_convolution_timeseries",
         "refine_event_index_from_raw_timeseries"
       ],
+      "classes": {}
+    },
+    "icescopy_optical_onset": {
+      "summary": "Frame differencing and event detection from the spatial standard deviation of pixel changes.",
+      "details": "Each tracked circle has its own reference history. The score uses pixels shared with all reference frames, aligned by their offsets from the circle center. The first crossing is reported once enough consecutive scores exceed the threshold.",
+      "functions": ["optical_event_indexes"],
+      "classes": {
+        "OpticalSettings": {
+          "summary": "Reference length, smoothing width, threshold, persistence and repeat detection settings.",
+          "methods": ["from_preferences"]
+        },
+        "_Patch": {
+          "summary": "A local image region with the circle center and radius for that frame."
+        },
+        "OpticalTracker": {
+          "summary": "Maintains the preceding patches for one circle and measures the next frame. A frame gap clears the reference history.",
+          "methods": ["measure"]
+        }
+      }
+    },
+    "icescopy_preferences": {
+      "summary": "Default settings, method labels and validation of preference values.",
+      "details": "The bundled preferences.xml supplies defaults. The keys in `FINDER_METHODS` and `ONSET_MODES` are stored independently of the labels shown in the menus.",
+      "functions": ["read_preference_values"],
       "classes": {}
     },
     "icescopy_image_edit": {
@@ -548,11 +622,12 @@
           ]
         },
         "GrayscalePlotWidget": {
-          "summary": "Displays selected cell measurements and detected/manual freeze events with frame navigation feedback.",
+          "summary": "Displays selected measurements, the detection signal, recorded marks, proposed marks and the current frame.",
           "details": "When changing axis or layout behavior, exercise resize and frame changes with the native GUI as well as the coordinate-mapping tests.",
           "methods": [
             "update_plot_data",
             "set_current_image_index",
+            "set_proposed_marks",
             "update_freeze_rows",
             "invalidate_render_cache",
             "refresh_plot"
@@ -1275,6 +1350,10 @@
     }
   },
   "replaced_classes": {
+    "FreezeFinderDialog": {
+      "summary": "Freeze Finding now uses a dock with shared controls and a linked plot. Preferences uses the same fields for defaults.",
+      "targets": ["FreezeFindingPanel", "FinderFields", "FinderPreview"]
+    },
     "SampleCatalogTreeWidget": {
       "summary": "The sample catalog now uses a model/view implementation. Editing and data access are split between the model, delegate, view, and panel mixin.",
       "targets": [

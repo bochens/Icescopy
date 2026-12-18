@@ -3,7 +3,7 @@
 
 Lets users choose and test a separately installed toolkit executable.
 
-[Module](API-Module-icescopy-inptk-panel.md) | [Source](../src/icescopy_inptk_panel.py#L75) | [API index](API-Reference.md)
+[Module](API-Module-icescopy-inptk-panel.md) | [Source](../src/icescopy_inptk_panel.py#L76) | [API index](API-Reference.md)
 
 **Bases:** `QWidget`.
 
@@ -15,7 +15,7 @@ Declarations include `self` or `cls` as written in the source. Qt event handlers
 
 ### `browse`
 
-[Source](../src/icescopy_inptk_panel.py#L99)
+[Source](../src/icescopy_inptk_panel.py#L100)
 
 ```python
 def browse(self):
@@ -23,7 +23,7 @@ def browse(self):
 
 ### `connected`
 
-[Source](../src/icescopy_inptk_panel.py#L106)
+[Source](../src/icescopy_inptk_panel.py#L107)
 
 ```python
 def connected(self, reply):

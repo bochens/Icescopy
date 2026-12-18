@@ -11,6 +11,7 @@ The `IceScopy` window connects frame sources, cell records, graphics, result tab
 
 | Class | Role |
 | --- | --- |
+| [`StatusLabel`](API-Class-StatusLabel.md) | Shortens a Windows status label to fit the available width and shows its full text on hover. |
 | [`IcescopyApplication`](API-Class-IcescopyApplication.md) | Handles operating-system file-open events and defers session opening until the main window is available. |
 | [`IceScopy`](API-Class-IceScopy.md) | Owns the active desktop session and coordinates helper modules. |
 
@@ -18,7 +19,7 @@ The `IceScopy` window connects frame sources, cell records, graphics, result tab
 
 ### `main`
 
-[Source](../src/Icescopy.py#L11311)
+[Source](../src/Icescopy.py#L11499)
 
 ```python
 def main(argv=None):

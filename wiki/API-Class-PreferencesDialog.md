@@ -3,9 +3,9 @@
 
 Edits application preferences and the default sample metadata schema.
 
-[Module](API-Module-icescopy-aux.md) | [Source](../src/icescopy_aux.py#L844) | [API index](API-Reference.md)
+[Module](API-Module-icescopy-aux.md) | [Source](../src/icescopy_aux.py#L933) | [API index](API-Reference.md)
 
-**Bases:** `QDialog`.
+**Bases:** `QDialog, FinderFields`.
 
 Sample-field changes have their own validation and dropped-value confirmation. Preference persistence and applying settings to the live window are separate operations; see the preference tests before changing their order.
 
@@ -15,7 +15,7 @@ Declarations include `self` or `cls` as written in the source. Qt event handlers
 
 ### `__init__`
 
-[Source](../src/icescopy_aux.py#L854)
+[Source](../src/icescopy_aux.py#L943)
 
 ```python
 def __init__(self, main_window, parent=None):
@@ -23,7 +23,7 @@ def __init__(self, main_window, parent=None):
 
 ### `collect_sample_metadata_schema`
 
-[Source](../src/icescopy_aux.py#L1894)
+[Source](../src/icescopy_aux.py#L1959)
 
 ```python
 def collect_sample_metadata_schema(self, *, skip_validation=False):
@@ -31,7 +31,7 @@ def collect_sample_metadata_schema(self, *, skip_validation=False):
 
 ### `save_preferences`
 
-[Source](../src/icescopy_aux.py#L1990)
+[Source](../src/icescopy_aux.py#L2055)
 
 ```python
 def save_preferences(self):
@@ -39,7 +39,7 @@ def save_preferences(self):
 
 ### `restore_visual_defaults`
 
-[Source](../src/icescopy_aux.py#L2134)
+[Source](../src/icescopy_aux.py#L2213)
 
 ```python
 def restore_visual_defaults(self):

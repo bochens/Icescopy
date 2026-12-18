@@ -21,7 +21,7 @@ def __init__(self, orientation=Qt.Horizontal, main_window=None, parent=None):
 
 ### `mousePressEvent`
 
-[Source](../src/icescopy_frameslider.py#L601)
+[Source](../src/icescopy_frameslider.py#L610)
 
 ```python
 def mousePressEvent(self, event):

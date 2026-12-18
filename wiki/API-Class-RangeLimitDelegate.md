@@ -3,7 +3,7 @@
 
 Displays available endpoints as placeholders in temperature-limit cells.
 
-[Module](API-Module-icescopy-inptk-panel.md) | [Source](../src/icescopy_inptk_panel.py#L56) | [API index](API-Reference.md)
+[Module](API-Module-icescopy-inptk-panel.md) | [Source](../src/icescopy_inptk_panel.py#L57) | [API index](API-Reference.md)
 
 **Bases:** `QStyledItemDelegate`.
 
@@ -15,7 +15,7 @@ Declarations include `self` or `cls` as written in the source. Qt event handlers
 
 ### `initStyleOption`
 
-[Source](../src/icescopy_inptk_panel.py#L59)
+[Source](../src/icescopy_inptk_panel.py#L60)
 
 ```python
 def initStyleOption(self, option, index):
@@ -23,7 +23,7 @@ def initStyleOption(self, option, index):
 
 ### `createEditor`
 
-[Source](../src/icescopy_inptk_panel.py#L68)
+[Source](../src/icescopy_inptk_panel.py#L69)
 
 ```python
 def createEditor(self, parent, option, index):

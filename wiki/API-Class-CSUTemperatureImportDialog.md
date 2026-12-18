@@ -3,7 +3,7 @@
 
 Collects a CSU Ice Spectrometer input file and import options.
 
-[Module](API-Module-icescopy-dialogs.md) | [Source](../src/icescopy_dialogs.py#L282) | [API index](API-Reference.md)
+[Module](API-Module-icescopy-dialogs.md) | [Source](../src/icescopy_dialogs.py#L343) | [API index](API-Reference.md)
 
 **Bases:** `QDialog`.
 
@@ -13,15 +13,15 @@ Declarations include `self` or `cls` as written in the source. Qt event handlers
 
 ### `__init__`
 
-[Source](../src/icescopy_dialogs.py#L283)
+[Source](../src/icescopy_dialogs.py#L344)
 
 ```python
-def __init__(self, main_window, initial_path, initial_reset_temperature=None, parent=None, *, initial_count_source=CSU_COUNT_SOURCE_COMBINED):
+def __init__(self, main_window, initial_path, initial_reset_temperature=None, parent=None, *, initial_count_source=CSU_COUNT_SOURCE_COMBINED, initial_row_settings=None):
 ```
 
 ### `accept`
 
-[Source](../src/icescopy_dialogs.py#L382)
+[Source](../src/icescopy_dialogs.py#L447)
 
 ```python
 def accept(self):
@@ -29,7 +29,7 @@ def accept(self):
 
 ### `get_values`
 
-[Source](../src/icescopy_dialogs.py#L400)
+[Source](../src/icescopy_dialogs.py#L465)
 
 ```python
 def get_values(self):

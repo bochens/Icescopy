@@ -3,7 +3,7 @@
 
 Serializable per-cell identity, sample assignment, grayscale measurements, and freeze events.
 
-[Module](API-Module-icescopy-cell.md) | [Source](../src/icescopy_cell.py#L12) | [API index](API-Reference.md)
+[Module](API-Module-icescopy-cell.md) | [Source](../src/icescopy_cell.py#L90) | [API index](API-Reference.md)
 
 **Bases:** `object`.
 
@@ -27,7 +27,7 @@ Declarations include `self` or `cls` as written in the source. Qt event handlers
 
 ### `clear_analysis`
 
-[Source](../src/icescopy_cell.py#L24)
+[Source](../src/icescopy_cell.py#L102)
 
 ```python
 def clear_analysis(self):
@@ -35,7 +35,7 @@ def clear_analysis(self):
 
 ### `to_dict`
 
-[Source](../src/icescopy_cell.py#L29)
+[Source](../src/icescopy_cell.py#L107)
 
 ```python
 def to_dict(self):
@@ -43,7 +43,7 @@ def to_dict(self):
 
 ### `from_dict`
 
-[Source](../src/icescopy_cell.py#L39)
+[Source](../src/icescopy_cell.py#L117)
 
 ```python
 @classmethod

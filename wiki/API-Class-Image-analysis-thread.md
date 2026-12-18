@@ -3,11 +3,11 @@
 
 Measures per-frame circular regions and builds grayscale and freeze-event tables in a Qt worker thread.
 
-[Module](API-Module-icescopy-aux.md) | [Source](../src/icescopy_aux.py#L362) | [API index](API-Reference.md)
+[Module](API-Module-icescopy-aux.md) | [Source](../src/icescopy_aux.py#L380) | [API index](API-Reference.md)
 
 **Bases:** `QThread`.
 
-The `analysis_done` signal reports frame progress, not completion of the whole run. Qt’s `finished` signal triggers result installation. Exceptions are retained in `analysis_error` and `analysis_traceback`; normal in-app analysis passes no output filename and keeps results in memory. Frames outside selected ranges remain `nan` rows in the grayscale table.
+The `analysis_done` signal reports frame progress. Selected runs merge the new results with untouched cells. Preview runs fill a temporary batch. Qt’s `finished` signal triggers result installation. Exceptions are retained in `analysis_error` and `analysis_traceback`; normal in-app analysis passes no output filename and keeps results in memory. Frames outside selected ranges remain `nan` rows in the grayscale table.
 
 ## Selected methods
 
@@ -15,15 +15,15 @@ Declarations include `self` or `cls` as written in the source. Qt event handlers
 
 ### `__init__`
 
-[Source](../src/icescopy_aux.py#L367)
+[Source](../src/icescopy_aux.py#L385)
 
 ```python
-def __init__(self, filePath, imagePaths, imageNames, list_of_cell_items, image_edit_exposure=0.0, image_edit_contrast=0.0, image_edit_uniform_exposure_offsets=None, image_edit_crop_state=None, freeze_finder_width=DEFAULT_FREEZE_FINDER_WIDTH, freeze_finder_prominence=DEFAULT_FREEZE_FINDER_PROMINENCE, freeze_finder_head_extend_points=DEFAULT_FREEZE_FINDER_HEAD_EXTEND_POINTS, freeze_finder_tail_extend_points=DEFAULT_FREEZE_FINDER_TAIL_EXTEND_POINTS, convolution_half_window_points=DEFAULT_CONVOLUTION_HALF_WINDOW_POINTS, convolution_ramp_points=DEFAULT_CONVOLUTION_RAMP_POINTS, freeze_finder_detect_brightening=DEFAULT_FREEZE_FINDER_DETECT_BRIGHTENING, video_grayscale_mode=DEFAULT_VIDEO_GRAYSCALE_MODE, frame_source=None, analysis_frame_ranges=None):
+def __init__(self, filePath, imagePaths, imageNames, list_of_cell_items, image_edit_exposure=0.0, image_edit_contrast=0.0, image_edit_uniform_exposure_offsets=None, image_edit_crop_state=None, freeze_finder_width=DEFAULT_FREEZE_FINDER_WIDTH, freeze_finder_prominence=DEFAULT_FREEZE_FINDER_PROMINENCE, freeze_finder_head_extend_points=DEFAULT_FREEZE_FINDER_HEAD_EXTEND_POINTS, freeze_finder_tail_extend_points=DEFAULT_FREEZE_FINDER_TAIL_EXTEND_POINTS, convolution_half_window_points=DEFAULT_CONVOLUTION_HALF_WINDOW_POINTS, convolution_ramp_points=DEFAULT_CONVOLUTION_RAMP_POINTS, freeze_finder_detect_brightening=DEFAULT_FREEZE_FINDER_DETECT_BRIGHTENING, video_grayscale_mode=DEFAULT_VIDEO_GRAYSCALE_MODE, frame_source=None, analysis_frame_ranges=None, optical_settings=None, onset_mode=DEFAULT_ONSET_MODE, onset_percent=DEFAULT_ONSET_PERCENT):
 ```
 
 ### `run`
 
-[Source](../src/icescopy_aux.py#L424)
+[Source](../src/icescopy_aux.py#L451)
 
 ```python
 def run(self):
@@ -31,8 +31,8 @@ def run(self):
 
 ### `gray_scale_mean_from_array`
 
-[Source](../src/icescopy_aux.py#L637)
+[Source](../src/icescopy_aux.py#L722)
 
 ```python
-def gray_scale_mean_from_array(self, frame_index, image_gray, circle_pixel_positions, circle_sizes):
+def gray_scale_mean_from_array(self, frame_index, image_gray, circle_pixel_positions, circle_sizes, trackers=None, score_row=None):
 ```

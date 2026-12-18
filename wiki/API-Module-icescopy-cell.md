@@ -13,3 +13,21 @@ Cell identity, sample assignment, and analysis-record synchronization.
 | --- | --- |
 | [`CellRecord`](API-Class-CellRecord.md) | Serializable per-cell identity, sample assignment, grayscale measurements, and freeze events. |
 | [`CellStateManager`](API-Class-CellStateManager.md) | Keeps cell IDs, saved records, keyframes, and result-table labels consistent. |
+
+## Selected functions
+
+### `finder_for_cells`
+
+[Source](../src/icescopy_cell.py#L20)
+
+```python
+def finder_for_cells(finder, cell_ids):
+```
+
+### `merge_selected_results`
+
+[Source](../src/icescopy_cell.py#L31)
+
+```python
+def merge_selected_results(worker, previous):
+```

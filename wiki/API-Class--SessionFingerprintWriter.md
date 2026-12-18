@@ -3,7 +3,7 @@
 
 Hashes serialized session content without retaining another copy of the text.
 
-[Module](API-Module-icescopy-session-io.md) | [Source](../src/icescopy_session_io.py#L220) | [API index](API-Reference.md)
+[Module](API-Module-icescopy-session-io.md) | [Source](../src/icescopy_session_io.py#L221) | [API index](API-Reference.md)
 
 **Bases:** `object`.
 
@@ -15,7 +15,7 @@ Declarations include `self` or `cls` as written in the source. Qt event handlers
 
 ### `write`
 
-[Source](../src/icescopy_session_io.py#L224)
+[Source](../src/icescopy_session_io.py#L225)
 
 ```python
 def write(self, text):

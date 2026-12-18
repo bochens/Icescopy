@@ -12,4 +12,4 @@ The plot caches prepared series and limits displayed points while retaining peak
 | Class | Role |
 | --- | --- |
 | [`CurrentFrameLineOverlay`](API-Class-CurrentFrameLineOverlay.md) | Paints the current-frame line over the plot at a supplied widget coordinate. |
-| [`GrayscalePlotWidget`](API-Class-GrayscalePlotWidget.md) | Displays selected cell measurements and detected/manual freeze events with frame navigation feedback. |
+| [`GrayscalePlotWidget`](API-Class-GrayscalePlotWidget.md) | Displays selected measurements, the detection signal, recorded marks, proposed marks and the current frame. |

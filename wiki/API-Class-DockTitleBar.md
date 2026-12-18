@@ -3,7 +3,7 @@
 
 Provides dock title-bar controls and drag behavior.
 
-[Module](API-Module-icescopy-dock.md) | [Source](../src/icescopy_dock.py#L17) | [API index](API-Reference.md)
+[Module](API-Module-icescopy-dock.md) | [Source](../src/icescopy_dock.py#L18) | [API index](API-Reference.md)
 
 **Bases:** `QWidget`.
 
@@ -13,7 +13,7 @@ Declarations include `self` or `cls` as written in the source. Qt event handlers
 
 ### `__init__`
 
-[Source](../src/icescopy_dock.py#L18)
+[Source](../src/icescopy_dock.py#L19)
 
 ```python
 def __init__(self, dock_widget, title, parent=None):
@@ -21,7 +21,7 @@ def __init__(self, dock_widget, title, parent=None):
 
 ### `toggle_floating`
 
-[Source](../src/icescopy_dock.py#L95)
+[Source](../src/icescopy_dock.py#L99)
 
 ```python
 def toggle_floating(self):
@@ -29,7 +29,7 @@ def toggle_floating(self):
 
 ### `refresh_buttons`
 
-[Source](../src/icescopy_dock.py#L98)
+[Source](../src/icescopy_dock.py#L102)
 
 ```python
 def refresh_buttons(self, *args):
