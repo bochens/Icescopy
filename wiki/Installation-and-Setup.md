@@ -13,6 +13,8 @@ Use the release for your platform. All releases and their notes are on [GitHub R
 
 These releases do not include an Intel Mac or Linux app. Windows x64 means 64-bit Intel/AMD Windows. The Mac arm64 download targets Apple Silicon. GitHub's **Source code** ZIP/TAR downloads contain program source, not an installer.
 
+For [INP analysis](INP-Analysis.md), install [INP-toolkit 0.4.6](https://github.com/bochens/inptk/releases/tag/v0.4.6) separately. You can mark cells, review freezing and export counts with Icescopy alone.
+
 ## Install on Windows
 
 1. Download **Icescopy-windows-installer.exe** from the link above.
@@ -94,7 +96,7 @@ icescopy
 
 An editable install keeps the installed program connected to the checkout so code edits take effect without reinstalling. Keep the repository's `resources/` directory with the source. See [Developer Guide](Developer-Guide.md) for an existing Python environment, the source layout, and development practices.
 
-The development source includes experimental [droplet detection](Droplet-Detection.md). The bundled model detects cells in the current image or video frame; selected cells guide its appearance and size.
+Icescopy includes experimental [droplet detection](Droplet-Detection.md). The bundled model detects cells in the current image or video frame; selected cells guide its appearance and size.
 
 ## Check a development installation
 

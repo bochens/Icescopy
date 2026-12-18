@@ -99,7 +99,9 @@ Use Grid Tool for a regular array of wells or droplets. A grid uses the layout y
 6. Inspect circles at the edges and center. Click **Apply** or press **Enter** only when the layout fits.
 7. Press **A** and check the resulting numbered cells.
 
-![Pinned grid preview with placement controls and Apply button](../resources/readme/2026-09-30/grid-annotation-full-plate.png)
+![Pinned grid preview over wells with placement controls and Apply button](../resources/readme/2026-10-01-workflow/grid-annotation.png)
+
+*Colorado State University Ice Spectrometer. Red circles have already been placed. The blue grid previews the next group of wells.*
 
 Pitch and radius use image pixels; tilt uses degrees. Changing **Rows** or **Cols** changes how many cells will be created. A grid with 4 rows and 6 columns creates 24 cells when applied.
 
@@ -210,9 +212,11 @@ After analysis:
 1. Press **A** and select a cell.
 2. Open **Analysis → Freeze Finding**.
 3. Go to its freeze frame and use **Show Two Images** for the previous/current pair, or **Show Three Images** for previous/current/next.
-4. Compare the solid brightness line and the images. The dashed line emphasizes brightness changes; it is not a second raw brightness measurement.
+4. Compare the solid brightness line with the images. The dashed curve shows the selected method’s detection signal. Drag the yellow marker to inspect a different frame.
 
-![Three linked frame views with cell inspection and the grayscale plot](../resources/readme/2026-09-30/linked-frame-review.png)
+![Cell 36 across three linked frames with the Freeze Finding plot and difference thumbnails](../resources/readme/2026-12-18-freeze-finding/linked-frames.png)
+
+*In this [NC State example](../resources/readme/2026-12-18-freeze-finding/README.md), the blue outline identifies the selected cell in the Current pane. The yellow number below the thumbnails identifies the displayed frame.*
 
 Use **Show One Image** to return to a single frame. Selection and editing stay on the current image. For navigation and the **Freeze frame only** list filter, see [Loading and Reviewing Frames](Loading-and-Reviewing-Frames.md).
 

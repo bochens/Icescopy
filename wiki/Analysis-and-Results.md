@@ -63,11 +63,14 @@ After analysis, press **A**, select a cell, and open **Analysis → Freeze Findi
 
 | Plot element | Meaning |
 | --- | --- |
-| Solid brightness line; left axis | Average brightness inside the cell circle at each measured frame. |
-| Dashed line, right axis | Filtered mean brightness or spatial standard deviation (SD) of pixel changes. |
-| Freeze-event lines | Frames currently marked as freeze events, including manual corrections. |
-| Proposed dots | Candidate frames for the selection under the current settings. |
-| Yellow frame marker | Drag to change the frame in the viewer. |
+| Solid curve, left axis | Average brightness inside the cell circle at each measured frame. |
+| Dashed curve, right axis | **Step filter** shows filtered mean brightness. **Spatial SD** shows the standard deviation of pixel changes across the circle. |
+| **Recorded** vertical lines | Events in the session, including manual corrections. |
+| **Proposed** dots | Candidate frames for the selected cells under the current settings. Hover over **Proposed** for the rule used. |
+| Yellow vertical marker | The current frame. Drag it to change the viewer and thumbnail selection. |
+| Orange horizontal line | The threshold for spatial SD. Drag it to change the proposed detection. |
+
+With no cell selected, you can set the method and run all cells. Select one circle to see its signal and individual frame numbers. If selected cells have different recorded settings, inspect them one at a time.
 
 ### Brightness measurements
 
@@ -81,17 +84,27 @@ For video, **Preferences → Analysis → Video Grayscale Source** offers **Conv
 
 Darkening normally produces a dip and brightening a peak. **Brightness change** chooses which direction to detect. The dashed line uses its own scale.
 
-**Onset refinement** sets how the detector picks a frame near each accepted peak or dip. It checks changes in the chosen direction in the original brightness measurements.
-
-- **Automatic** (default) separates small and large changes and marks the first large change.
-- **% of max change** marks the first change reaching the specified percentage of the largest one-frame change near that peak. For a largest drop of 4 gray levels, 25% accepts the first drop of at least 1. Lower percentages can pick up noise.
-- **Off (peak)** uses the filtered peak or dip directly. A peak between frames is assigned to the later frame.
-
 ## Freeze-finding controls
 
 Open **Analysis → Freeze Finding** to tune the current run. Set defaults in **Preferences → Analysis**. **Run Analysis** uses the panel settings while it is visible and the defaults when it is hidden.
 
+Choose **Mean grayscale convolution** when the droplet changes brightness as a whole. Try **Frame differencing (spatial SD)** when a local change is visible before the average moves much. Both methods identify changes in the recorded images. Check the original frames for motion, illumination changes and melting before interpreting a mark as freezing.
+
 ### Mean grayscale convolution
+
+The filter first finds a peak or dip that passes the width and prominence checks. **Onset refinement** then determines which frame to mark. Adjust refinement when the correct transition is detected but the frame seems early or late.
+
+| Onset refinement | How Icescopy chooses the frame |
+| --- | --- |
+| **Automatic** (default) | Groups one-frame changes in the chosen direction into small and large changes, then marks the first large one near the peak. |
+| **% of max change** | Marks the first change reaching **Minimum change** as a percentage of the largest one-frame change in that direction near the peak. For a largest drop of 4 gray levels, 25% accepts a drop of at least 1. |
+| **Off (peak)** | Uses the filtered peak or dip directly. A peak between frames is assigned to the later frame. |
+
+![Mean grayscale convolution with Minimum change set to 25 percent. The proposed dot is at 27 and the recorded line at 28.](../resources/readme/2026-12-18-freeze-finding/mean-grayscale.png)
+
+*Cell 36 in the [NC State example](../resources/readme/2026-12-18-freeze-finding/README.md). Automatic refinement recorded 28. At 25%, the smaller first drop at 27 qualifies. The percentage is relative to the largest single-frame drop.*
+
+Lowering **Minimum change** can pick up an earlier step or a noise fluctuation. Compare the images around both marks. **Show advanced** reveals **Ramp**, **Extend start** and **Extend end**.
 
 | Control | Bundled default | Allowed input | Meaning |
 | --- | --- | --- | --- |
@@ -99,7 +112,7 @@ Open **Analysis → Freeze Finding** to tune the current run. Set defaults in **
 | **Minimum change** | 50% | 1–100% | Used only with **% of max change**. |
 | **Peak prominence** | 60.0 | 0.1–1,000,000.0 | Minimum height of an accepted peak or dip relative to its surroundings in the processed signal. |
 | **Peak width** | 5.0 | 0.1–100,000.0 frames | Minimum width of the processed peak or dip, measured at half its prominence. Fractional widths are allowed. |
-| **Half window** | 10 | 0–100,000 points | Sets half the comparison-pattern length. Positive values use a finite window; 0 uses the full processed stretch, including endpoint extension. |
+| **Half window** | 10 | 0–100,000 frames | Number of frames on each side of the change. **Whole series** (0) uses the full processed stretch, including endpoint extension. |
 | **Ramp** | 2 | 0–1,000 points | Number of transition points that soften the center of the comparison pattern. 0 gives a sharp step. |
 | **Extend start** | 20 | 0–1,000 points | Repeats the first measured brightness value before processing. |
 | **Extend end** | 20 | 0–1,000 points | Repeats the last measured brightness value after processing. |
@@ -110,22 +123,40 @@ The half-window is limited internally to the length of the processed stretch. If
 
 ### Frame differencing (spatial SD)
 
-For each circle, Icescopy compares the current image with the average of preceding images. It measures the standard deviation of these pixel changes inside the circle. The score rises when some areas change more than others. Blue shows darker areas and red shows brighter areas. Motion, lighting changes and melting can also produce a response.
+Icescopy smooths the area around each circle and compares each pixel with its average over the preceding frames. The comparison follows the circle center between keyframes and uses pixels present in all the compared circles. The **spatial standard deviation (SD)** measures how much these pixel changes vary across the circle. A nearly uniform brightness shift can change the mean while leaving this score low.
 
-| Control | Default | Effect |
-| --- | --- | --- |
-| **Threshold (SD)** | 0.80 | The score must exceed this value. Drag the horizontal line to adjust it. |
-| **Persistence** | 3 frames | Mark the first frame in a run of this many consecutive scores above the threshold. |
-| **Repeat detection** | Once per window | Set a positive number of quiet frames at or below the threshold to allow another mark. |
-| **Compare with** | Last 6 frames | Number of preceding frames in the reference average. Each interval needs its own reference frames. |
-| **Smoothing (σ)** | 1.60 pixels | Width of Gaussian smoothing before comparison. Zero turns it off. |
+![Frame differencing with the current frame 27 in yellow, a solid proposed outline at 27 and a dashed recorded outline at 28](../resources/readme/2026-12-18-freeze-finding/frame-differences.png)
+
+*The same [Cell 36](../resources/readme/2026-12-18-freeze-finding/README.md), now using frame differencing. The score rises from 0.54 at frame 26 to 32.64 at frame 27. Frames 27, 28 and 29 all exceed 0.80, so the proposal is 27. Frame 29 confirms the run of three.*
+
+Blue means darker than the reference average and red means brighter. The yellow number identifies the current frame. A solid teal outline marks a proposal and a dashed outline marks a recorded event. If both marks coincide, the proposal outline takes priority. Hover over a thumbnail for its score. The colors saturate at a change of six gray levels in either direction, so use **Spatial SD** for numerical comparisons.
+
+| Control | Default | Allowed input | Effect |
+| --- | --- | --- | --- |
+| **Threshold (SD)** | 0.80 | 0.01–255.00 | The score must exceed this value in gray levels. Drag the horizontal line to adjust it. |
+| **Persistence** | 3 frames | 1–1,000 frames | Mark the first frame in a run of this many consecutive scores above the threshold. |
+| **Repeat detection** | Once per window | 0–10,000 quiet frames | Zero allows one event per interval. Set a positive number of quiet frames at or below the threshold to allow another mark. |
+| **Compare with** | Last 6 frames | 1–1,000 frames | Number of preceding frames in the reference average. The first six frames of each interval have no score at this setting. Gaps restart the reference. |
+| **Smoothing (σ)** | 1.60 pixels | 0–20 pixels | Width of Gaussian smoothing before comparison. Zero turns it off. |
 
 ## Review and tune freeze detection
 
-1. Check circle placement and compare a clear event, a weak event and a cell with no visible freeze. Check for motion and lighting changes.
-2. Select a cell and adjust one setting at a time. Compare **Proposed** with **Recorded** and hover over the proposal to see the rule used.
-3. Drag the yellow marker or click the plot to inspect a frame. With frame differencing, click a thumbnail to see that image. **View** controls zoom, frame differences and the settings panel.
-4. Choose **Run on selected** to replace marks only for the selected cells or **Run all** for the whole session. Review the resulting marks before importing temperature data.
+1. Open **Analysis → Freeze Finding…**. Select one cell and choose **Show Three Images**. Check circle placement and the direction of the visible change.
+2. Choose a **Method** and change one setting. Compare **Proposed** with **Recorded**. A preview leaves the event table unchanged.
+3. Click **Go to proposed** to visit the first proposed frame. Drag the yellow marker to compare adjacent frames. **View → Zoom to proposed frame** shows up to 15 frames on either side of that proposal.
+4. Check the same settings on a clear event, a weak event and a cell with no visible freeze. For frame differencing, click the thumbnails to compare the changes with the original images.
+5. Select the cells to update and verify the count on **Run on selected**. This replaces their measurements and events while preserving the others. **Run all** applies the settings to every cell. Both actions clear temperature counts.
+6. Review the new **Recorded** marks. Use **Edit → Undo** to reverse a completed rerun if needed. Make final manual corrections before importing temperatures again.
+
+### Troubleshoot frame differencing
+
+| What you see | What to check |
+| --- | --- |
+| No thumbnails | Select one cell, enable **View → Frame differences** and make the panel taller. Wait for the difference images to finish loading. |
+| A dash in a thumbnail | Check the interval start and **Compare with**. An interval needs at least the reference length plus **Persistence** frames to confirm an event. |
+| Many cells trigger at once | Look for camera movement or a lighting change in the surrounding image. Check the circles and analysis limits before changing thresholds. |
+| Isolated noise triggers a mark | Increase **Persistence** for brief changes or raise **Threshold (SD)** for low scores. Recheck weak events. |
+| A later cycle has no mark | **Once per window** allows one event per analysis interval. Use separate intervals or set **Repeat detection** to the number of quiet frames needed before another event. |
 
 ### Tuning by symptom
 
@@ -140,11 +171,11 @@ For mean grayscale convolution, use the following checks.
 | A slow transition gives a poor response | Try a longer positive half-window or more ramp points, one at a time. | The response matches the visible change; recheck width and prominence. |
 | Events cluster near a setup, movement, or warming segment | Fix cell placement or use analysis markers to exclude the unwanted segment. | Retained intervals still include the full transitions of interest. |
 | A recorded event near an interval boundary is missed | Retain more neighboring frames if available; inspect front or tail extension. | A real before-and-after change is present; padding alone has not been mistaken for evidence. |
-| Event frame differs from the dashed peak center | Compare neighboring images and the solid line; the app refines the event using brightness changes. | The reported frame is consistent with the visible onset; correct it manually if necessary. |
+| Event frame differs from the dashed peak center | Compare **Automatic** with **Off (peak)** and inspect the solid line. | Check which frame best matches the first visible change. |
 
 ## Make final manual corrections
 
-Finish automatic tuning first: another analysis run replaces manual freeze events.
+Finish tuning first. A rerun replaces manual freeze events for the cells it analyzes.
 
 - For the current frame, select one or more cells with **Cursor**, then click the timeline **flag**. It adds an event, or removes it if all selected cells already have an event at that frame.
 - For one cell's complete list, edit **Freeze Frame** in Tool Options and click **Set**. Use zero-based frame numbers separated by commas, or `None` to clear the list.

@@ -52,10 +52,10 @@ Select multiple video clips together through the video-loading workflow. You can
 
 ## Changing Preferences did not change detected freeze frames
 
-Saving Preferences does not rerun analysis.
+Preferences sets the defaults. **Run Analysis** uses the settings in **Freeze Finding** when that panel is visible. Saving preferences or adjusting a preview leaves recorded events unchanged.
 
 1. Save a separate session if you want to retain the old result.
-2. Choose **Analysis → Run Analysis**.
+2. Hide **Freeze Finding** and choose **Analysis → Run Analysis** to apply the defaults to every cell. To rerun just a few cells, select them, confirm the settings in the panel and choose **Run on selected**.
 3. Check detections against the images.
 4. Reimport temperatures and export new tables after final review.
 
@@ -73,7 +73,7 @@ Manual freeze events can still exist outside the automatic-analysis intervals. A
 
 ## Manual freeze corrections disappeared
 
-**Run Analysis** replaces freeze events with new detections. Make final manual corrections after tuning and the last automatic run, then save and reimport temperatures.
+**Run Analysis** and **Run all** replace events for all cells. **Run on selected** replaces only the selected cells’ events. Use **Edit → Undo** to reverse the most recent rerun. Make final manual corrections after tuning and the last automatic run, then save and reimport temperatures.
 
 In Cursor mode, select one cell and use **Freeze Frame** to inspect/edit its events. Frame indices start at zero; comma-separated indices represent several events, and `None` clears them. Check the selected Cell ID before applying a correction.
 
@@ -87,7 +87,7 @@ Use separate session filenames if comparing automatic and manually reviewed resu
 4. Open **Analysis → Freeze Finding** and compare brightness with the dashed detection signal.
 5. Adjust one setting and preview a clear event and a suspected false event. Use **Run on selected** to apply the change to those cells.
 
-Peak prominence measures how strongly a signal peak stands above its surroundings; width measures its extent in frames. Neither is a temperature cutoff. Start with the [tuning sequence and symptom table](Analysis-and-Results.md#review-and-tune-freeze-detection), rather than changing several controls at once.
+For **Mean grayscale convolution**, check [peak width, prominence and onset refinement](Analysis-and-Results.md#mean-grayscale-convolution). For **Frame differencing (spatial SD)**, check the [reference frames, threshold and persistence](Analysis-and-Results.md#troubleshoot-frame-differencing).
 
 ## Cells drift away from droplets
 
@@ -99,7 +99,7 @@ Check the beginning, end, keyframes, and frames between them. Add corrections wh
 
 Check which cell is selected and which frame is displayed. The current-frame line follows navigation; freeze-event lines remain at that cell's assigned events. They should coincide only when you visit an event frame.
 
-With multiple selected cells, inspect one cell at a time to remove ambiguity. Release 2.3.8 fixes marker alignment during plot rescaling and toolbar selection through accessibility controls. See [installation versions](Installation-and-Setup.md#download-the-app) if using an older build.
+Select one cell to compare **Recorded** and **Proposed**. The timeline flag follows recorded events. A proposed dot can move as you tune the method without changing the flag.
 
 ## Temperature import fails or temperatures look shifted
 

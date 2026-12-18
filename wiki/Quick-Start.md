@@ -7,7 +7,7 @@ Follow this tutorial to turn a recording into reviewed freeze events and exporte
 ## Before you start
 
 - [Install Icescopy](Installation-and-Setup.md) and open the app.
-- Have your own image sequence or video clips ready. Choose a recording where you can recognize freezing by eye. The screenshots illustrate the controls; they are not a downloadable example dataset.
+- Have your own image sequence or video clips ready. Choose a recording where you can recognize freezing by eye. The [example recording and frame numbers](../resources/readme/2026-12-18-freeze-finding/README.md) for the freeze review below are also available.
 - Know which droplets or wells belong to each sample.
 - Create an output folder for this analysis. Keep the original recording available: a saved session refers to its source files.
 - Have a temperature record ready if you want temperature-based counts. You can complete brightness analysis and freeze review without one.
@@ -41,6 +41,8 @@ Choose a frame where the droplets or wells are easy to locate. Use **Z** for pan
 
 To correct a circle, select it and press **E**, adjust the edit preview, then **Apply**. To edit a group, drag a selection box across the cells in Cursor mode before pressing **E**. The [annotation guide](Annotation-Workflow.md) covers precise placement and group controls.
 
+For many similar droplets, you can also [use a few selected circles to find more droplets](Droplet-Detection.md). Check the new circles before running freeze detection.
+
 Check the circles at several later frames. If the recording moves, use **keyframes** to save corrected layouts at different frames; see [Follow movement with keyframes](Annotation-Workflow.md#follow-movement-with-keyframes).
 
 ### Assign samples
@@ -68,14 +70,18 @@ The **freeze flag** has a different purpose: it adds or removes freeze events fo
 
 1. Choose **Analysis → Run Analysis** and wait for it to finish.
 2. Press **A** and select one cell. Open **Analysis → Freeze Finding** if needed.
-3. Find its detected event, then use **Show Two Images** or **Show Three Images** to compare the surrounding frames.
-4. Check several cells: a clear freeze event, a weak event, and a cell with no event.
+3. Choose **Show Three Images**. Drag the yellow marker on the plot to compare the frames just before, at and after the event.
+4. Check a clear event, a weak event and a cell with no visible change. Confirm that the circles stay on the droplets.
 
-The solid line shows average brightness. The dashed line shows the detection signal. Drag the yellow marker to inspect a frame. Compare **Recorded** and **Proposed** while changing one setting at a time.
+The solid line shows average brightness. The dashed line shows the detection signal. **Recorded** is the event already in the session. **Proposed** updates as you change the settings for the selection.
 
-Choose **Mean grayscale convolution** to detect a change in mean brightness or **Frame differencing (spatial SD)** to look for local pixel changes. Blue areas became darker and red areas became brighter. Click a thumbnail to inspect its frame.
+Start with **Mean grayscale convolution** if the whole droplet darkens or brightens. If different parts of the droplet change in opposite directions, try **Frame differencing (spatial SD)**. This method measures how much the pixel changes vary across the circle. Click a thumbnail to inspect that frame.
 
-Use **Run on selected** to apply the settings to the selected cells or **Run all** to update every cell. Previewing alone leaves marks intact. See the [full tuning guide](Analysis-and-Results.md#review-and-tune-freeze-detection).
+![Linked views of frames 26 to 28 with Cell 36 selected and frame 27 highlighted in yellow](../resources/readme/2026-12-18-freeze-finding/linked-frames.png)
+
+*In this [NC State example](../resources/readme/2026-12-18-freeze-finding/README.md), frame differencing proposes 27. The previous grayscale run still shows 28. Blue thumbnail areas darkened and red areas brightened relative to the preceding six frames.*
+
+To try the change on just this cell, confirm the button reads **Run on selected (1)** and click it. Check the new recorded mark before deciding whether to use **Run all**. See the [full tuning guide](Analysis-and-Results.md#review-and-tune-freeze-detection).
 
 Make manual corrections **after** the final rerun, because rerunning replaces them. Select cells, go to the correct frame, and use the freeze flag; or select one cell and enter its **Freeze Frame** in Tool Options. See [Correct freeze frames](Annotation-Workflow.md#correct-freeze-frames).
 
@@ -91,5 +97,7 @@ If you do not have a temperature record yet, skip to saving and exporting **Meas
 With temperature imported, counts include **number total** and **number frozen** for each sample. See [Output Reference](Output-Reference.md) for column meanings.
 
 If you change freeze events or sample assignments after temperature import, import temperature again to rebuild the counts.
+
+To calculate ice-nucleating particle concentrations from the counts, follow [INP Analysis](INP-Analysis.md). This optional step requires the separate INP-toolkit installation.
 
 At the end, you should have a saved `.icescopy` session, reviewed freeze events, and the selected CSV (comma-separated values) exports. Keep the source images or videos with your project. See [Sessions, Export, and Preferences](Sessions-Export-and-Preferences.md) for reopening and sharing a session, or [Troubleshooting](Troubleshooting.md) if a step did not produce the expected result.

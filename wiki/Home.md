@@ -2,7 +2,7 @@
 
 Icescopy turns images or videos of freezing experiments into reviewed freeze events and temperature-aligned count tables. Use this documentation to learn the workflow, find a control, understand the output, or contribute to the application.
 
-This guide describes the **2.3.8 source, Windows app, and macOS app**. See [Installation and Setup](Installation-and-Setup.md) for the download that matches your computer. The [README](../README.md) provides a short introduction; this wiki supplies the detailed instructions.
+This guide covers **Icescopy 2.7.0** for Windows and macOS. See [Installation and Setup](Installation-and-Setup.md) for downloads or the [README](../README.md) for a visual tour.
 
 ## Start here
 
@@ -10,6 +10,8 @@ This guide describes the **2.3.8 source, Windows app, and macOS app**. See [Inst
 | --- | --- |
 | Install the desktop app | [Installation and Setup](Installation-and-Setup.md) |
 | Complete your first analysis | [Quick Start](Quick-Start.md) |
+| Compare the two freeze detection methods | [Mean grayscale convolution and frame differencing](Analysis-and-Results.md#freeze-finding-controls) |
+| Review a proposed frame and rerun selected cells | [Tune Freeze Finding](Analysis-and-Results.md#review-and-tune-freeze-detection) |
 | Find a button, panel, or keyboard shortcut | [Interface and Shortcuts](Interface-and-Shortcuts.md) |
 | Understand frames, cells, events, and result dependencies | [Concepts and Data Flow](Concepts-and-Data-Flow.md) |
 | Fix a problem | [Troubleshooting](Troubleshooting.md) |
@@ -24,7 +26,7 @@ Follow this order for a new analysis. Each guide explains its controls and check
 3. [Assign samples and enter metadata](Sample-Metadata.md). A sample groups related cells; metadata describes that sample.
 4. [Set analysis intervals and find freeze events](Analysis-and-Results.md). Review the detections, tune the settings, rerun, and then make manual corrections.
 5. [Import temperature records](Temperature-Import.md). Check time matching, sample groups (including blanks), and repeated cycles.
-6. Optionally [calculate INP concentrations](INP-Analysis.md) with a separately installed INP toolkit, including grouping dilutions and assigning blanks.
+6. Optionally [calculate ice-nucleating particle (INP) concentrations](INP-Analysis.md) with [INP-toolkit 0.4.6](https://github.com/bochens/inptk/releases/tag/v0.4.6). Group dilutions and assign water blanks before calculating.
 7. [Save the session and export results](Sessions-Export-and-Preferences.md). Use the [Output Reference](Output-Reference.md) to interpret the tables.
 
 Keep the original images or videos: a saved session refers to those files rather than containing them. Use **Save Session As...** and a new export folder when comparing alternative analyses.

@@ -5,11 +5,11 @@
   <img src="resources/app_icons/IcescopyApp.png" alt="Icescopy" width="150" align="right">
 </picture>
 
-Icescopy is a desktop app for analyzing images and videos of freezing experiments. Mark droplets or wells, find when they freeze, compare neighboring frames, and match events to temperature records. Experimental droplet selection can find similar cells from a few marked examples.
+Icescopy is a desktop app for analyzing images and videos of freezing experiments. Mark droplets or wells, find when they freeze, compare neighboring frames, and match events to temperature records.
 
 To calculate ice-nucleating particle (INP) concentrations with **Icescopy 2.7.0**, install the matching [**INP-toolkit 0.4.6**](https://github.com/bochens/inptk/releases/tag/v0.4.6) and select its executable in **Preferences → INP toolkit client**.
 
-[Quick start](wiki/Quick-Start.md) | [User guide](wiki/Home.md) | [Releases](https://github.com/bochens/Icescopy/releases)
+[Quick start](wiki/Quick-Start.md) | [Freeze Finding](wiki/Analysis-and-Results.md#review-and-tune-freeze-detection) | [GitHub Wiki](https://github.com/bochens/Icescopy/wiki) | [Releases](https://github.com/bochens/Icescopy/releases)
 
 ## Install
 
@@ -34,13 +34,13 @@ A **cell** is the circle whose brightness Icescopy measures. Draw cells with **A
 
 *Colorado State University (CSU), Ice Spectrometer setup. Red circles are placed cells; the blue grid previews the next group.*
 
-**Optional droplet detection.** An experimental neural network can place cells for you. It only finds droplets so you don't have to draw each circle. It does **not** detect freezing: freeze frames always come from the brightness analysis in step 3.
+**Optional droplet detection.** An experimental neural network can place cells for you. The separate analysis in step 3 determines freeze frames.
 
 Mark and select a few representative droplets, click the **star tool** beside **Edit Cell**, then choose **Detect Droplets (Current Frame)**. Icescopy adds a cell for each similar droplet in the current frame and skips droplets that already have one. Review the new circles, fix any mistakes, or undo the whole batch.
 
 ![Two selected examples guide droplet detection; the app adds fourteen cells with normal red outlines and reports the model version and counts](resources/readme/2026-10-01-workflow/droplet-selection.png)
 
-*Texas A&M University (TAMU), droplet stage. Blue circles are the selected examples; red circles are the cells the app added.*
+*Texas A&M University (TAMU), droplet stage. The two blue circles guided detection of the fourteen red circles. (Manually drawn and automatically detected cells use the same colors. Blue indicates selection.)*
 
 The bundled model, **General droplets 1.0.0**, is built on MobileNetV3-Small (pretrained on ImageNet) and runs on the CPU, with no GPU or extra software. To use another model, choose **Preferences → ML → Browse…** and load a `.icescopy-model` file.
 
@@ -60,21 +60,24 @@ Assign selected cells to a **Sample ID** in **Tool Options**, then enter details
 
 ### 3. Automatically detect freeze frames
 
-By default, Icescopy finds changes in each cell’s average brightness using **Mean grayscale convolution**, a sliding comparison of nearby brightness values. **Frame differencing (spatial SD)** measures how much pixel changes vary across the circle. It can reveal changes that cancel out in the average.
+Choose **Analysis → Run Analysis** to measure all cells. To exclude setup or warming, first [set the analysis start and end markers](wiki/Analysis-and-Results.md#limit-analysis-with-start-and-end-markers) on the timeline.
 
-Analyze the whole recording, or use the timeline’s **analysis start and end markers** to select one or more intervals and exclude setup, warming, or other unwanted frames.
+Open **Analysis → Freeze Finding…** to choose a method and preview its settings on a selected cell.
 
-Choose **Analysis → Run Analysis** to start. Rerun analysis if you change the analysis intervals or cells. See [setting analysis limits](wiki/Analysis-and-Results.md#limit-analysis-with-start-and-end-markers) for details.
+| Method | What it measures | When to try it |
+| --- | --- | --- |
+| [Mean grayscale convolution](wiki/Analysis-and-Results.md#mean-grayscale-convolution) (default) | A step in the cell’s average brightness. Onset refinement looks for the first substantial change near the filtered peak or dip. | The droplet gets noticeably darker or brighter. |
+| [Frame differencing (spatial SD)](wiki/Analysis-and-Results.md#frame-differencing-spatial-sd) | The spatial standard deviation (SD) of pixel changes relative to preceding frames. | Some parts of the droplet brighten while others darken, leaving only a small change in the average. |
 
 ### 4. Review and refine freezing
 
-Open **Analysis → Freeze Finding** and select a cell to compare its brightness, detection signal and recorded and proposed freeze frames. **Show Two Images** or **Show Three Images** displays neighboring frames in separate panes, with each frame’s cell positions and sizes. Pan or zoom in any pane to compare the same area across frames. Select or edit cells in the **Current** pane.
+Select a cell and choose **Show Three Images**. Drag the yellow marker on the plot or click a thumbnail to compare the previous, current and next frames. Check for movement and lighting changes before accepting a detection.
 
-![Previous, Current, and Next frames with the selected cell's brightness plot](resources/readme/2026-10-01-workflow/linked-frame-review.png)
+![Cell 36 in frames 26, 27 and 28 above the Freeze Finding plot. The yellow thumbnail label marks frame 27.](resources/readme/2026-12-18-freeze-finding/linked-frames.png)
 
-*Peking University (PKU), cold stage. Linked views show the same droplet before, during, and after freezing, with its brightness plot below.*
+*NC State cold stage, [Petters and Yadav (2023)](https://doi.org/10.5281/zenodo.7765097). Automatic grayscale refinement recorded frame 28. Frame differencing proposes 27, when the bright region near the bottom of the droplet changes. In the thumbnails, blue means darker and red means brighter than the preceding average. [Example data and settings](resources/readme/2026-12-18-freeze-finding/README.md)*
 
-Choose a method and tune its settings in **Freeze Finding**. Drag the yellow frame marker to inspect the images. Previewing leaves recorded marks intact. **Run on selected** updates just the selected cells. **Run all** updates every cell. Set defaults in **Preferences → Analysis**. See the [freeze-detection guide](wiki/Analysis-and-Results.md#review-and-tune-freeze-detection).
+**Proposed** shows what the current settings would detect for the selection. **Recorded** stays unchanged until you run the analysis. Choose **Run on selected** to update only those cells or **Run all** to update every cell. Set defaults in **Preferences → Analysis**. See [how to tune and compare detections](wiki/Analysis-and-Results.md#review-and-tune-freeze-detection).
 
 You can also **modify individual freeze events**. Select a cell and edit **Freeze Frame** in **Tool Options**, or use the timeline flag to add or remove an event at the current frame. Make manual corrections **after tuning** because a rerun replaces them for the affected cells.
 
@@ -94,9 +97,9 @@ Group samples and dilutions, mark water controls as **water blank** in the Sampl
 
 Compare freezing counts, frozen fractions, and concentrations in the interactive plot. The combined concentration is black; individual blank-corrected dilutions use their sample colors. Shading shows uncertainty. Adjust each dilution's temperature limits using the plot or table, then choose **Calculate**. **Auto range** can suggest limits for Average.
 
-![MLE air-concentration result for the untreated M1 sample](resources/readme/2026-10-04-inp/m1-mle-air-concentration.png)
+![MLE air concentrations for untreated M1, with five individual dilutions and the combined curve](resources/readme/2026-12-18-inp/m1-mle-air-concentration.png)
 
-*Example of MLE analysis with the INP toolkit client.*
+*Icescopy 2.7.0 with INP-toolkit 0.4.6. The black curve combines five dilutions of untreated M1 with water-blank correction. The green labels below the plot mark the selected sample’s temperature limits.*
 
 Save the `.icescopy` session to retain the analysis. Export combined and individual concentrations as CSVs with uncertainty bounds, export frozen fractions, or save a native `.inptk` session. The export menu also offers the toolkit’s full concentration CSV. See the [INP analysis guide](wiki/INP-Analysis.md) for grouping, blank correction, temperature limits, and exports, and [INP-toolkit](https://github.com/bochens/inptk) for calculation methods.
 

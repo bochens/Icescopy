@@ -48,12 +48,13 @@ The override controls preferences, not media or session output paths. Use dispos
 | --- | --- | --- |
 | Frame source or video behavior | [Frame sources](API-Module-icescopy-frame-source.md) | Preview thread, source payload, navigation, cleanup |
 | Circle/grid interaction | [Cell System](Cell-System.md) | Controller, keyframes, history, measurement geometry |
-| Measurement or detection | [Worker](API-Class-Image-analysis-thread.md), [freeze functions](API-Module-icescopy-freezfinder.md) | Missing values, ranges, source indexes |
+| Measurement or detection | [Worker](API-Class-Image-analysis-thread.md), [grayscale convolution](API-Module-icescopy-freezfinder.md), [frame differencing](API-Module-icescopy-optical-onset.md) | Missing values, ranges, source indexes |
+| Freeze Finding | [Panel](API-Module-icescopy-finder-panel.md), [preview](API-Module-icescopy-finder-preview.md) | Cached measurements, selection, recorded marks and per-cell settings |
 | Temperature format | [Parsers](API-Module-icescopy-temperature-import.md) | Dialog, timing/count builder, errors, export metadata |
 | Sample fields | [Schema](API-Module-icescopy-sample-metadata.md) | Catalog, preferences, saved schema, exports |
 | Session format | [Session I/O](API-Module-icescopy-session-io.md) | Migration, rollback, old sessions, atomic save |
 | Tool/view UI or plot | [Window](API-Class-IceScopy.md), [plot](API-Module-icescopy-plot.md) | Action state, keyboard/accessibility controls, native layout |
-| Preferences | [Paths](API-Module-icescopy-paths.md), [dialog](API-Class-PreferencesDialog.md) | Validation, Save/Cancel, apply and save-access recovery |
+| Preferences | [Defaults and validation](API-Module-icescopy-preferences.md), [paths](API-Module-icescopy-paths.md), [dialog](API-Class-PreferencesDialog.md) | Validation, Save/Cancel, apply and save-access recovery |
 
 Many `IceScopy` methods depend on initialized widgets and window state. Prefer independent numerical/parser functions for reusable computation. Preserve each helper's responsibility instead of moving unrelated session state into it.
 
@@ -65,7 +66,7 @@ Many `IceScopy` methods depend on initialized widgets and window state. Prefer i
 4. Decide what becomes stale. Refreshing a view, clearing a cache, invalidating analysis, and rerunning analysis are different operations.
 5. Check changed behavior and its failure case, review the diff, and update the relevant documentation. Record what was actually checked.
 
-For source replacement or shutdown, inspect both preview and analysis lifetimes. Preview owns a separate decoder; analysis uses the active source. Do not destroy running Qt threads or change GUI widgets from worker methods. The current app blocks closing during analysis and has no general cancellation API. [Architecture](Architecture-Overview.md#workers-caches-and-cleanup) identifies reset paths requiring extra care.
+For source replacement or shutdown, inspect both preview and analysis lifetimes. Preview owns a separate decoder; analysis uses the active source. Do not destroy running Qt threads or change GUI widgets from worker methods. The app blocks closing during analysis. A selected rerun supports cancellation. [Architecture](Architecture-Overview.md#workers-caches-and-cleanup) identifies reset paths requiring extra care.
 
 ## Choose focused checks
 
@@ -81,7 +82,8 @@ In PowerShell, set `$env:QT_QPA_PLATFORM = 'offscreen'` first and run the `pytho
 | --- | --- |
 | Sources, clip mapping, timing/ranges | [test_frame_source.py](../tests/test_frame_source.py) |
 | Circular measurement and worker failure | [test_roi_mean.py](../tests/test_roi_mean.py) |
-| Freeze-search signal handling | [test_freeze_finder_padding.py](../tests/test_freeze_finder_padding.py) |
+| Freeze detection and refinement | [test_freeze_finder_padding.py](../tests/test_freeze_finder_padding.py), [test_optical_onset.py](../tests/test_optical_onset.py) |
+| Preview, selected reruns and session history | [test_preferences_dialog.py](../tests/test_preferences_dialog.py), [test_session_changes.py](../tests/test_session_changes.py) |
 | Temperature/count logic | [test_freeze_count_timeseries_logic.py](../tests/test_freeze_count_timeseries_logic.py), [test_session_io.py](../tests/test_session_io.py) |
 | Cell interaction/timeline | [test_cell_controller.py](../tests/test_cell_controller.py), [test_frame_slider.py](../tests/test_frame_slider.py) |
 | Plot and tool/view synchronization | [test_grayscale_plot_widget.py](../tests/test_grayscale_plot_widget.py), [test_toolbar_modes.py](../tests/test_toolbar_modes.py) |

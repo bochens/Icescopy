@@ -36,11 +36,15 @@ To create an empty catalog entry first, open **Edit → Sample Catalog Manager**
 4. Set **Sample type** to `air`, `soil`, `other`, or `water blank` as appropriate. This controls which type-specific fields are editable.
 5. Save the session and inspect the metadata rows in a fresh freeze-count export.
 
+![Six color-coded sample groups and an expanded Sample Catalog entry](../resources/readme/2026-10-01-workflow/sample-assignment.png)
+
+*Colorado State University Ice Spectrometer. The cell labels identify sample groups. The sample metadata shown here is illustrative.*
+
 Each sample can have its own type when **Sample type [all]** is off. Water blanks retain their total and frozen counts in the freeze-count table. They need a well volume for INP analysis; dilution and air/soil conversion fields are grayed out and omitted from their exported metadata values.
 
 Dates use `YYYY-MM-DD HH:MM:SS`, such as `2026-01-15 09:30:00`. Numeric fields take the number alone; their labels specify units. A blank field remains missing information. Do not enter zero merely to avoid a blank.
 
-Entering air volume, dilution, or dry mass does **not** make Icescopy calculate a concentration. See [Output Reference](Output-Reference.md) for what it actually exports.
+To calculate concentrations from counts and sample metadata, use [INP Analysis](INP-Analysis.md). See [Output Reference](Output-Reference.md) for the fields included in the count export.
 
 ## Built-in fields
 

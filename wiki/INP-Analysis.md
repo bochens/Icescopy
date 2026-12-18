@@ -4,7 +4,9 @@ Icescopy sends its Freeze Count Timeseries to a separately installed **INP toolk
 
 ## Open the analysis
 
-In **Settings → INP toolkit client**, browse to the executable, choose **Test connection**, then save. The client requires CLI protocol **2**, saved format **4**, and support for in-memory import and result references. Update INP toolkit if the connection test reports missing capabilities.
+Install [INP-toolkit 0.4.6](https://github.com/bochens/inptk/releases/tag/v0.4.6) for Icescopy 2.7.0.
+
+In **Preferences → INP toolkit client**, browse to the executable, choose **Test connection**, then save. The client requires CLI protocol **2**, saved format **4**, and support for in-memory import and result references. Update INP toolkit if the connection test reports missing capabilities.
 
 After importing temperatures and reviewing freeze events, open **Analysis → INP Analysis…**. Icescopy connects and loads the counts automatically. Drag the title bar to move this resizable window. It has a normal window title bar, while editing in other Icescopy windows is blocked until analysis closes. Enter commits the field being edited without activating an unrelated button. Closing it retains your analysis choices and results.
 
@@ -23,7 +25,7 @@ A **sample group** contains the independent samples or dilutions you want to com
 
 Dilution factors are shown beside sample names (for example, **10×**). The **Show** checkbox hides or shows each sample, including its uncertainty and range guides, without changing calculation membership or exports. **Show combined curve** controls the combined concentration line. It stays visible and is grayed out for counts, fractions, and single-sample groups. **Uncertainty** also stays visible and is grayed out for counts and fractions. These display choices are saved with the session; hidden curves disappear from the compact legend. To change dilution, well volume, or other physical metadata, choose **Edit sample metadata…**. This closes the analysis window without discarding its choices. On reopening, Icescopy refreshes the counts and metadata automatically.
 
-In **Settings → INP toolkit client → Table columns**, choose fields separately for **Samples tab** and **Combine tab (temperature limits)**, including custom catalog fields. Each table keeps its own selection. Dilution is shown by default. Sample identity and the Use and Show controls stay visible. Additional columns scroll horizontally inside the table; they do not widen the analysis window. These preferences affect display only.
+In **Preferences → INP toolkit client → Table columns**, choose fields separately for **Samples tab** and **Combine tab (temperature limits)**, including custom catalog fields. Each table keeps its own selection. Dilution is shown by default. Sample identity and the Use and Show controls stay visible. Additional columns scroll horizontally inside the table; they do not widen the analysis window. These preferences affect display only.
 
 
 Turning **Apply blank correction** off retains the selected blanks. Unchecking **Use** beside a water blank removes it from correction for every sample; Undo restores the selection and assignments. Its catalog type and measured counts remain unchanged.
@@ -67,6 +69,10 @@ Use the quantity control above the plot to switch between:
 - **Fraction frozen:** original fractions on a 0–1 scale, with a small margin for endpoint symbols.
 - **Concentration:** calculated values on a logarithmic axis by default, with the concentration unit on the axis. A solid black line shows the combined group; colored dashed lines show its individual samples, labeled with their dilution factors. Turn on **Uncertainty** to show the group's confidence limits and gray shading; the axes expand to include them.
 
+![INP Analysis with five dilutions, one water blank and a combined MLE concentration curve](../resources/readme/2026-12-18-inp/m1-mle-air-concentration.png)
+
+*In this [M1 example](../resources/readme/2026-12-18-inp/README.md), the black curve combines all five dilutions. Sample_0 is selected in the table. The green tags below the plot show its cold and warm limits, −14.0 and −7.5 °C.*
+
 Every catalog **water blank** appears in the counts and fraction plots as a dotted line labeled **water blank**, including while correction is switched off. Blanks follow the included samples' cycles; when no sample uses a blank, its own cycle choice is shown. These plots show measured values before correction. The Show checkbox changes visibility only; the water blank’s Use checkbox determines correction.
 
 Checking **Use** in a new or existing group updates both raw plots and their axes immediately. No calculation is needed to show counts or fractions; concentration updates require **Calculate**.
@@ -79,7 +85,7 @@ Switching quantity, selecting groups, or receiving a new result fits the axes to
 
 Concentration uses a logarithmic axis by default. **Uncertainty** starts on and can be toggled above the plot. It shows confidence limits for both the combined result and individual samples; individual bands use their sample colors and are muted outside the selected limits. This toggle changes the display only. Nonpositive concentrations cannot appear on a logarithmic axis. When a lower uncertainty bound is zero or negative and the upper bound is positive, shading extends to the bottom of the visible plot. No positive lower bound is invented; the original bound remains in the results and exports. Missing intervals remain gaps. An all-zero or unavailable result shows an explanation instead of an unexplained blank plot. Exports retain the original values, including infinite bounds.
 
-In **Settings → INP toolkit client**, display controls are grouped by their scope:
+In **Preferences → INP toolkit client**, display controls are grouped by their scope:
 
 - **All INP plots:** horizontal grid opacity, legend text size, sample line width, and point size. Sample line width applies to samples and blanks in count/fraction plots, and individual dilutions in concentration plots. Set point size or grid opacity to zero to hide them.
 - **Concentration plots:** logarithmic or linear axes, group-result line width, uncertainty shading opacity, and opacity outside selected limits. Group-result width controls the combined curve, or the sole sample when a group has one member. Outside-limit opacity affects individual concentration curves and their uncertainty bands.
@@ -112,7 +118,5 @@ A **Stop** button appears only while the toolkit is working. Stopping or closing
 Stopping the toolkit or a process failure discards its unsaved native results. Concentration CSVs remain available from Icescopy's retained calculation tables. Native session, toolkit CSV, and frozen-fraction exports need a previously saved native result or a new calculation. The displayed plot and choices can still be saved in `.icescopy`.
 
 Edits to freeze events or sample metadata update Icescopy's tables in memory. CSV files inside a `.icescopy` archive are written when you save that session; separate CSV files are written when you choose Export. An earlier CSV export is never automatically rewritten.
-
-Use **INP-toolkit 0.4.6** with Icescopy 2.7.0.
 
 Developers: see the [analysis window](API-Module-icescopy-inptk-panel.md) and [toolkit client](API-Module-icescopy-inptk-client.md) API pages.

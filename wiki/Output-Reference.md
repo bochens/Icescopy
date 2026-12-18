@@ -1,6 +1,6 @@
 # Output Reference
 
-**File → Output Results** exports the result tables currently held in the session. This reference describes the CSV files emitted by v2.3.8: their rows, columns, missing values, and interpretation. For the save/export procedure, see [Sessions, Export, and Preferences](Sessions-Export-and-Preferences.md).
+**File → Output Results** exports the result tables currently held in the session. This reference covers the rows, columns and missing values in Icescopy 2.7.0 CSV exports. For the save/export procedure, see [Sessions, Export, and Preferences](Sessions-Export-and-Preferences.md).
 
 ## Choose the table for the question
 
@@ -29,7 +29,7 @@ The first row is the header. There are no comment rows or source-folder line in 
 | `cell_<ID>_circle_radius` | Cell radius in source-image pixels. |
 | `cell_<ID>_spatial_sd` | Standard deviation of pixel changes for cells analyzed by frame differencing. |
 
-The four brightness and geometry columns repeat for every cell represented in the analysis. Read the ID from each column name; do not assume that a cell's numeric ID equals its column position. Geometry describes the cell at that frame, including keyframe changes. Image zoom does not change these coordinates. Crop/rotation can transform the measurement area, but these geometry columns retain the source-image coordinates.
+The four brightness and geometry columns repeat for every cell represented in the analysis. A selected rerun can leave a mix of methods in the same table. Only cells measured with frame differencing have a `cell_<ID>_spatial_sd` column. Read the ID from each column name; do not assume that a cell's numeric ID equals its column position. Geometry describes the cell at that frame, including keyframe changes. Image zoom does not change these coordinates. Crop/rotation can transform the measurement area, but these geometry columns retain the source-image coordinates.
 
 Rows remain in loaded frame order. There is **no separate frame-index column** in this file: the first data row is frame 0, the second frame 1, and so on. Do not renumber after dropping missing rows if you need to join measurements to freeze events.
 
@@ -51,6 +51,7 @@ The last row could be a frame excluded by analysis markers. It is not evidence t
 - A frame is outside the selected analysis intervals: all cell values in that row are `nan`.
 - A cell has no geometry at a particular frame.
 - Its geometry is invalid, its radius is nonpositive, or no image pixels fall in its measurement area.
+- Spatial SD is unavailable while the reference is being built or when fewer than two pixels can be compared. Mean brightness can still be present.
 
 A circle partly outside the image or crop can still be measured from the overlapping pixels. Check placement rather than treating every finite value as proof that the full intended cell area was measured.
 
@@ -73,7 +74,7 @@ cell_0,12,frame_012.png
 | `image_index` | Zero-based frame number in the loaded recording. For multiple video clips, this is the combined sequence's frame number. |
 | `image_name` | The corresponding image filename or generated video-frame name. |
 
-The table contains the current event list: automatic detections with any later manual changes applied. It has no field distinguishing a manual correction from an automatic detection and no confidence score. Save separate sessions if you need to compare those stages.
+This table contains **Recorded** events, including manual changes. **Proposed** frames appear only in the preview until a run applies them. It has no field distinguishing a manual correction from an automatic detection and no confidence score. Save separate sessions if you need to compare those stages.
 
 A cell with no event has no row. Therefore, counting distinct cells in this table does not give the total number of analyzed cells. Multiple rows for one cell can describe repeated cycles, separate changes, or events that still need review. They are not all counted separately within a single temperature cycle.
 
@@ -166,7 +167,7 @@ These are three illustrative rows, not a complete file. They describe two sample
 
 Missing metadata is written as `nan`. Field labels shown in the app can differ from their saved keys; custom export keys remain the reference for other software. Fields shared across all samples are still repeated once for each output group.
 
-**v2.3.8 caveat:** an exact numeric reset setting of **0 °C** is also written as `nan` in the preamble. The cycle calculation still uses 0 °C. Keep the session/import setting or a separate run note when distinguishing a zero-degree reset from **Off**; the preamble alone cannot distinguish them.
+A numeric reset setting of **0 °C** also appears as `nan` in the preamble. The cycle calculation still uses 0 °C. Keep the session/import setting or a separate run note when distinguishing a zero-degree reset from **Off**; the preamble alone cannot distinguish them.
 
 ## Missing values and zeroes
 

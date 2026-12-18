@@ -1,6 +1,6 @@
 # Detect droplets with marked examples
 
-This experimental feature is available in the development source. It finds cells in one image or video frame. Freeze-frame analysis remains a separate step.
+This experimental feature finds cells in one image or video frame. Freeze-frame analysis remains a separate step.
 
 ## Detect cells in the current frame
 
@@ -13,6 +13,10 @@ The bundled model loads automatically when detection starts. Without selected ce
 When detection finishes, a dialog reports the model name and version, the number of selected guidance cells, the number found, and the number added inside the current crop.
 
 Detections become ordinary editable cells. Existing cells are protected from duplicate selection, and one **Undo** removes the whole detection batch. Review the circles, delete unwanted ones and add any missed cells before running freeze analysis. Adding cells requires rerunning analysis.
+
+![Two selected examples and fourteen added cells on the Texas A&M droplet stage](../resources/readme/2026-10-01-workflow/droplet-selection.png)
+
+*Texas A&M University droplet stage. The two blue circles guided detection of the fourteen red circles. (Blue indicates selection for both manually drawn and automatically detected cells.)*
 
 Detection uses the underlying frame and its image coordinates, so display zoom, pan and crop do not change the model's input. Only circles fully inside the current crop are added. It does not scan the recording or generate motion tracking; new cells follow the same keyframe rules as manually added cells.
 

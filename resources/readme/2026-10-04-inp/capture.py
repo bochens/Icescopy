@@ -28,7 +28,7 @@ source_hash = hashlib.sha256(args.session.read_bytes()).hexdigest()
 with tempfile.TemporaryDirectory(prefix='icescopy-inp-demo-') as temporary:
     os.environ['ICESCOPY_CONFIG_DIR'] = str(Path(temporary) / 'preferences')
     sys.path.insert(0, str(ROOT / 'src'))
-    from PySide6.QtCore import QItemSelectionModel
+    from PySide6.QtCore import QItemSelectionModel, Qt
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication
     from Icescopy import IceScopy
@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory(prefix='icescopy-inp-demo-') as temporary:
         window.restore_session_state(
             build_restore_state(window, payload, grayscale, freeze, counts),
             restore_inp_analysis=False)
-        window.switch_light_dark_mode('light')
+        panel.setAttribute(Qt.WA_DontShowOnScreen)
         window.inptk_executable_path = str(args.toolkit.resolve())
         panel.connect_toolkit()
         wait(lambda: panel.preview is not None and not panel.client.busy)
@@ -102,8 +102,8 @@ with tempfile.TemporaryDirectory(prefix='icescopy-inp-demo-') as temporary:
         panel.quantity.setCurrentText('Concentration')
         panel.show_uncertainty.setChecked(True)
         panel.show_combined.setChecked(True)
-        panel.resize(1400, 900)
-        panel.splitter.setSizes([420, 980])
+        panel.resize(1300, 940)
+        panel.splitter.setSizes([478, 822])
         QTest.qWait(250)
         panel.fit_plot()
         QTest.qWait(250)
