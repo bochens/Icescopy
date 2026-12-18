@@ -74,6 +74,7 @@ from icescopy_optical_onset import OpticalTracker, optical_event_indexes
 from icescopy_paths import user_preferences_path, write_preferences_tree_atomic
 from icescopy_save_access import is_save_access_error, prompt_save_access
 from icescopy_version import __version__
+from icescopy_stylesheet import IS_WINDOWS, window_size
 from icescopy_viewer import LinkedGraphicsView
 from icescopy_sample_metadata import (
     CUSTOM_SAMPLE_METADATA_FIELD_TYPES,
@@ -945,8 +946,12 @@ class PreferencesDialog(QDialog, FinderFields):
         self.saved_preferences = self.load_saved_preferences()
         
         self.setWindowTitle("Preferences")
-        self.resize(860, 560)
-        self.setMinimumWidth(780)
+        if IS_WINDOWS:
+            self.resize(*window_size(self.screen(), 860, 560))
+            self.setMinimumWidth(min(self.width(), 780))
+        else:
+            self.resize(860, 560)
+            self.setMinimumWidth(780)
         outer_layout = QVBoxLayout()
         outer_layout.setContentsMargins(16, 16, 16, 16)
         outer_layout.setSpacing(12)
@@ -1152,6 +1157,8 @@ class PreferencesDialog(QDialog, FinderFields):
 
         self.category_list = QListWidget()
         self.category_list.setFixedWidth(160)
+        if IS_WINDOWS:
+            self.category_list.setSpacing(3)
         self.category_list.addItems(["General", "Samples", "Viewer", "Drawing", "Analysis", "Timeseries", "Timeline", "ML", "INP toolkit client"])
         self.category_list.setCurrentRow(0)
 
@@ -1172,7 +1179,7 @@ class PreferencesDialog(QDialog, FinderFields):
 
         self.pages_scroll_area = QScrollArea()
         self.pages_scroll_area.setWidgetResizable(True)
-        self.pages_scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.pages_scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded if IS_WINDOWS else Qt.ScrollBarAlwaysOff)
         self.pages_scroll_area.setWidget(self.pages)
 
         content_layout.addWidget(self.category_list)
@@ -1217,7 +1224,7 @@ class PreferencesDialog(QDialog, FinderFields):
         label.setWordWrap(True)
         label.setAlignment(Qt.AlignLeft | Qt.AlignTop)
         label.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
-        label.setStyleSheet("color: rgba(110, 110, 110, 220);")
+        label.setStyleSheet("color: palette(text);" if IS_WINDOWS else "color: rgba(110, 110, 110, 220);")
         label.setMaximumWidth(self.preference_help_width)
         return label
 
@@ -1325,7 +1332,7 @@ class PreferencesDialog(QDialog, FinderFields):
         subtitle_font = subtitle_label.font()
         subtitle_font.setPointSize(subtitle_font.pointSize())
         subtitle_label.setFont(subtitle_font)
-        subtitle_label.setStyleSheet("color: rgba(95, 95, 95, 220);")
+        subtitle_label.setStyleSheet("color: palette(text);" if IS_WINDOWS else "color: rgba(95, 95, 95, 220);")
         subtitle_label.setAlignment(Qt.AlignLeft | Qt.AlignTop)
 
         layout.addWidget(title_label)

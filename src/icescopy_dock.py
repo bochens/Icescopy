@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtGui import QFont
 from PySide6.QtCore import QSize, Qt
+from icescopy_stylesheet import IS_WINDOWS
 
 
 class DockTitleBar(QWidget):
@@ -54,8 +55,11 @@ class DockTitleBar(QWidget):
 
         self.title_label = QLabel(str(title), header_row)
         title_font = QFont(self.title_label.font())
-        title_font.setPointSize(max(title_font.pointSize(), 12))
-        title_font.setWeight(QFont.Medium)
+        if IS_WINDOWS:
+            title_font.setWeight(QFont.DemiBold)
+        else:
+            title_font.setPointSize(max(title_font.pointSize(), 12))
+            title_font.setWeight(QFont.Medium)
         self.title_label.setFont(title_font)
         self.title_label.setAlignment(Qt.AlignCenter)
 

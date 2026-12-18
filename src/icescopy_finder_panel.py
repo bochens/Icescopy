@@ -11,6 +11,7 @@ from icescopy_cell_items import CellSnapshot
 from icescopy_finder_preview import FinderPreview, PreviewBatch, finder_button, preview_context
 from icescopy_optical_onset import OpticalSettings
 from icescopy_preferences import DEFAULT_PREFERENCE_VALUES, FINDER_METHODS, ONSET_MODES
+from icescopy_stylesheet import IS_WINDOWS
 
 
 METHOD_HINTS = {
@@ -329,6 +330,9 @@ class FreezeFindingPanel(QWidget, FinderFields):
         fields.setAutoFillBackground(False)
         self.fields_scroll.viewport().setAutoFillBackground(False)
         self.fields_scroll.setMinimumHeight(70)
+        if IS_WINDOWS:
+            # On short screens scroll the parameters, keeping actions and plot visible.
+            self.fields_scroll.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Ignored)
 
         self.footer = QWidget()
         footer = QVBoxLayout(self.footer)
@@ -391,7 +395,9 @@ class FreezeFindingPanel(QWidget, FinderFields):
     def arrange(self, width):
         # A floating dock can fit two short columns above the plot before it
         # needs to stack the whole form. Keep related labels and values together.
-        stacked = width < self.column_width + 640
+        # At 150% scaling even a 1440-pixel screen has only 960 logical
+        # pixels. The preview wraps its legend and tools at narrow widths.
+        stacked = width < self.column_width + (480 if IS_WINDOWS else 640)
         split = stacked and width >= 2 * self.column_width
         if self.arrangement == (stacked, split):
             return

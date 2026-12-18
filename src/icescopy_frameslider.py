@@ -593,10 +593,19 @@ class SliderZoom_Slider(QSlider):
         self.setMinimum(1)
         self.setMaximum(2)
         self.setSingleStep(1)
-        self.setFixedWidth(200)
         if IS_WINDOWS:
+            self.setMinimumWidth(66)
+            self.setMaximumWidth(200)
             self.setFixedHeight(max(self.sizeHint().height(), 22))
-            self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+            self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        else:
+            self.setFixedWidth(200)
+
+    def sizeHint(self):
+        hint = super().sizeHint()
+        if IS_WINDOWS:
+            hint.setWidth(200)
+        return hint
         
     def mousePressEvent(self, event):
         self.main_window.image_slider.set_left_ratio()
