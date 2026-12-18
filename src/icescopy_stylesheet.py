@@ -11,6 +11,81 @@ if not os.path.isdir(resources_dir):
 ui_images_dir = os.path.abspath(os.path.join(resources_dir, 'ui_images'))
 IS_WINDOWS = platform.system() == "Windows"
 
+
+def window_size(screen, width, height):
+    """Use Qt's logical work area, already scaled for the monitor and taskbar."""
+    area = screen.availableGeometry()
+    return min(width, int(area.width() * 0.94)), min(height, int(area.height() * 0.90))
+
+
+def apply_windows_style(app):
+    """Keep Fusion's fonts, palette, indicators and keyboard behavior on Windows."""
+    if not IS_WINDOWS:
+        return
+    # Use the current palette for surfaces, text and selection, including dark mode.
+    arrow = os.path.join(ui_images_dir, "windows-chevron.svg").replace(os.sep, "/")
+    app.setStyleSheet("""
+        QToolBar#mainToolbar {
+            background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                                        stop:0 palette(window), stop:1 palette(midlight));
+            border: none; border-bottom: 1px solid palette(mid);
+            spacing: 2px; padding: 2px;
+        }
+        QToolBar#mainToolbar::separator { width: 1px; background: palette(mid); margin: 4px; }
+        QMainWindow::separator { background: palette(midlight); width: 4px; height: 4px; }
+        QMainWindow::separator:hover { background: palette(highlight); }
+        QPushButton, QComboBox, QTabBar::tab {
+            background: palette(base);
+            border: 1px solid palette(midlight); border-bottom-color: palette(mid);
+            border-radius: 5px; padding: 3px 8px;
+        }
+        QPushButton:disabled, QComboBox:disabled, QTabBar::tab:disabled {
+            background: palette(window);
+        }
+        QPushButton:enabled:hover, QComboBox:enabled:hover, QTabBar::tab:enabled:hover {
+            border-color: palette(highlight);
+        }
+        QPushButton:enabled:pressed, QPushButton:checked { background: palette(midlight); }
+        QPushButton:default:enabled, QTabBar::tab:selected {
+            background: palette(highlight); color: palette(highlighted-text);
+            border-color: palette(highlight);
+        }
+        QPushButton:default:enabled:pressed { background: palette(dark); color: palette(window-text); }
+        QPushButton:focus, QComboBox:focus, QTabBar::tab:selected:focus {
+            border: 1px solid palette(highlight);
+        }
+        QDialogButtonBox QPushButton { min-width: 64px; }
+        QComboBox { padding: 2px 5px; }
+        QComboBox::drop-down {
+            width: 16px; subcontrol-origin: padding; subcontrol-position: right center;
+            border: none; margin: 2px; border-radius: 4px; background: #1375dc;
+        }
+        QComboBox::drop-down:disabled { background: palette(mid); }
+        QComboBox::down-arrow { image: url("@arrow@"); width: 10px; height: 10px; }
+        QComboBox QLineEdit { border: none; padding: 0; background: transparent; }
+        QSpinBox, QDoubleSpinBox { padding-top: 2px; padding-bottom: 2px; }
+        QTabBar::tab { border-radius: 0; padding: 3px 11px; }
+        QTabBar::tab:first { border-top-left-radius: 5px; border-bottom-left-radius: 5px; }
+        QTabBar::tab:last { border-top-right-radius: 5px; border-bottom-right-radius: 5px; }
+        QTabWidget::pane { border: none; }
+        QTabWidget::tab-bar { alignment: center; }
+        QHeaderView::section {
+            background: palette(window); font-weight: 600;
+            border: none; border-right: 1px solid palette(midlight);
+            border-bottom: 1px solid palette(midlight); padding: 3px;
+        }
+        QTableView { gridline-color: palette(midlight); }
+        QDockWidget QListView::item { padding: 2px 4px; }
+        QStatusBar { border-top: 1px solid palette(midlight); padding: 2px 4px; }
+        QStatusBar::item { border: none; }
+        QStatusBar QLineEdit {
+            background: palette(base); border: 1px solid palette(mid);
+            border-radius: 4px; padding: 2px 4px;
+        }
+        QStatusBar QLineEdit:focus { border-color: palette(highlight); }
+    """.replace("@arrow@", arrow))
+
+
 def _toolbar_style(hover, pressed, checked):
     return f"""
                 QToolButton {{
@@ -43,6 +118,18 @@ def _toolbar_style(hover, pressed, checked):
 
 darkmode_toolbar_style_sheet = _toolbar_style("rgba(10, 132, 255, 180)", "rgba(10, 132, 255, 120)", "dimgray")
 light_mode_toolbar_style_sheet = _toolbar_style("rgba(0, 122, 255, 150)", "rgba(0, 122, 255, 200)", "darkgray")
+
+if IS_WINDOWS:
+    light_mode_toolbar_style_sheet = darkmode_toolbar_style_sheet = """
+        QToolButton {
+            border: 1px solid transparent; border-radius: 5px;
+            background: transparent; padding: 4px;
+        }
+        QToolButton:checked { background: palette(mid); }
+        QToolButton:enabled:hover { background: palette(base); }
+        QToolButton:checked:hover, QToolButton:focus { border-color: palette(highlight); }
+        QToolButton:enabled:pressed { background: palette(midlight); }
+    """
 
 slider_handle_path = os.path.abspath(os.path.join(ui_images_dir, "slider_handle.png"))
 if IS_WINDOWS:
@@ -167,6 +254,12 @@ dark_mode_line_edit_style_sheet = "background-color: #323232; color: #999999;"
 
 light_mode_status_bar_stylesheet = "color: #505050; font-size: 10pt;"
 light_mode_line_edit_style_sheet = "background-color: #CCCCCC; color: #505050;"
+
+if IS_WINDOWS:
+    # The timeline and the cycle picker share these compact icon buttons.
+    dark_mode_button_stylesheet = light_mode_button_stylesheet = """
+        QPushButton { width: 30px; height: 20px; padding: 0; }
+    """
 
 def _zoom_slider_style(border, groove, handle_from, handle_to, add_page, sub_page):
     return f"""

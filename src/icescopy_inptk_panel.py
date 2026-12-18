@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from icescopy_inptk_client import InptkClient
+from icescopy_stylesheet import IS_WINDOWS, window_size
 from icescopy_inptk_plot import (
     ConcentrationAxis, PlotLegend, TemperatureRangeItem, TemperatureTags, axis_limits)
 from icescopy_inptk_state import (
@@ -116,7 +117,10 @@ class InptkPanel(QWidget):
         # Block source edits while retaining a regular, movable QWidget window.
         # QDialog is deliberately avoided so Enter never activates a default button.
         self.setWindowModality(Qt.ApplicationModal)
-        self.resize(1080, 740)
+        if IS_WINDOWS:
+            self.resize(*window_size(window.screen(), 1240, 820))
+        else:
+            self.resize(1080, 740)
         self.window = window
         self.undo_stack = QUndoStack(self)
         self.undo_stack.setUndoLimit(window.undo_limit)
@@ -254,7 +258,12 @@ class InptkPanel(QWidget):
         self.add_control_tab(advanced, "Advanced")
         splitter.addWidget(self.make_plot_area(help_font))
         splitter.setStretchFactor(1, 1)
-        splitter.setSizes([340, 720])
+        if IS_WINDOWS:
+            # Fit the default limits and dilution columns on larger screens.
+            sidebar_width = max(328, min(436, self.width() // 3 + 16))
+            splitter.setSizes([sidebar_width, self.width() - sidebar_width])
+        else:
+            splitter.setSizes([340, 720])
         outer.addWidget(splitter, 1)
         self.status = QLabel()
         self.status.setWordWrap(True)

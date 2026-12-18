@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from PySide6.QtCore import Qt
+from icescopy_stylesheet import IS_WINDOWS
 
 
 TOOL_OPTIONS_CONTENT_WIDTH = 300
@@ -234,7 +235,7 @@ class ToolOptionsFormPage(QWidget):
         if shortcut_text:
             shortcut_label = QLabel(shortcut_text, row_widget)
             shortcut_label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-            shortcut_label.setStyleSheet("color: #7a7a7a; font-size: 11px;")
+            shortcut_label.setStyleSheet("font-size: 11px;" if IS_WINDOWS else "color: #7a7a7a; font-size: 11px;")
             shortcut_label.setWordWrap(False)
             shortcut_label.setMinimumWidth(max(self.shortcut_width, shortcut_label.sizeHint().width()))
             shortcut_label.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
@@ -265,7 +266,7 @@ class ToolOptionsFormPage(QWidget):
     def add_section_label(self, text):
         label = QLabel(text, self.column_widget)
         label.setAlignment(Qt.AlignLeft | Qt.AlignTop)
-        label.setStyleSheet("font-size: 12px; font-weight: 700; color: #2f2f2f;")
+        label.setStyleSheet("font-weight: 600;" if IS_WINDOWS else "font-size: 12px; font-weight: 700; color: #2f2f2f;")
         self.column_layout.addWidget(label)
         return label
 
@@ -273,7 +274,7 @@ class ToolOptionsFormPage(QWidget):
         line = QFrame(self.column_widget)
         line.setFrameShape(QFrame.HLine)
         line.setFrameShadow(QFrame.Plain)
-        line.setStyleSheet("color: #cfcfcf; background-color: #cfcfcf;")
+        line.setStyleSheet("background: palette(mid);" if IS_WINDOWS else "color: #cfcfcf; background-color: #cfcfcf;")
         line.setFixedHeight(1)
         self.column_layout.addWidget(line)
         return line

@@ -156,6 +156,28 @@ ui_images_dir = os.path.join(resources_dir, 'ui_images')
 SIDE_PANEL_DEFAULT_WIDTH = 280
 
 
+class StatusLabel(QLabel):
+    """Show the full value on hover when a Windows status field needs to shrink."""
+
+    def __init__(self, parent, elide):
+        super().__init__(parent)
+        self.elide = elide
+        self.setTextFormat(Qt.PlainText)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+
+    def paintEvent(self, event):
+        rect = self.contentsRect()
+        text = self.fontMetrics().elidedText(self.text(), self.elide, rect.width())
+        painter = QPainter(self)
+        self.style().drawItemText(painter, rect, self.alignment(), self.palette(),
+                                  self.isEnabled(), text, self.foregroundRole())
+
+    def event(self, event):
+        if event.type() == QEvent.ToolTip:
+            self.setToolTip(self.text())
+        return super().event(event)
+
+
 class IcescopyApplication(QApplication):
     """QApplication that opens .icescopy documents sent by the operating system."""
 
@@ -3443,7 +3465,10 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
     def initUI(self):
         # Set main window properties
         self.setWindowTitle('Icescopy')
-        self.setGeometry(100, 100, 1000, 700)
+        if IS_WINDOWS:
+            self.resize(*icescopy_stylesheet.window_size(self.screen(), 1440, 920))
+        else:
+            self.setGeometry(100, 100, 1000, 700)
         if platform.system() == "Darwin":
             self.setWindowFlags(
                 (self.windowFlags() | Qt.CustomizeWindowHint | Qt.WindowTitleHint | Qt.WindowSystemMenuHint |
@@ -3646,6 +3671,8 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
 
         # Initialize toolbar
         self.toolbar = self.addToolBar("Tools")
+        if IS_WINDOWS:
+            self.toolbar.setObjectName("mainToolbar")
 
         # Add actions to toolbar
         self.toolbar.addAction(self.preferences_action)
@@ -3686,7 +3713,7 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
                                "edit-choose":self.edit_tool_action, 
                                "edit-new":self.edit_tool_action}
         
-        self.toolbar.setIconSize(QSize(32, 32))
+        self.toolbar.setIconSize(QSize(24, 24) if IS_WINDOWS else QSize(32, 32))
 
         # Slider for navigating through images
         self.image_slider = FrameSlider(Qt.Horizontal, self)
@@ -3766,6 +3793,8 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
         slider_buttons_layout.addWidget(self.analysis_end_toggle_button)
         slider_buttons_layout.addStretch(1)
         slider_buttons_layout.setContentsMargins(0, 0, 0, 3)
+        if IS_WINDOWS:
+            slider_buttons_layout.setSpacing(4)
         self.slider_buttons_layout = slider_buttons_layout
 
         slider_buttons_widget = QWidget()
@@ -3807,7 +3836,7 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
         self.image_list_widget.setUniformItemSizes(True)
         self.image_list_widget.setWrapping(False)
         self.image_list_widget.setFocusPolicy(Qt.StrongFocus)
-        self.image_list_widget.setMinimumWidth(SIDE_PANEL_DEFAULT_WIDTH)
+        self.image_list_widget.setMinimumWidth(156 if IS_WINDOWS else SIDE_PANEL_DEFAULT_WIDTH)
         self.image_list_widget.clicked.connect(self.handle_image_list_selection)
         self.image_list_widget.selectionModel().currentChanged.connect(self.handle_image_list_current_changed)
         self.frozen_frames_only_checkbox = QCheckBox("Freeze frame only", self)
@@ -3934,9 +3963,10 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
         self.statusBar = QStatusBar()
 
         # Create labels and text boxes
-        self.session_metadata_status_label = QLabel("", self)
+        self.session_metadata_status_label = StatusLabel(self, Qt.ElideRight) if IS_WINDOWS else QLabel("", self)
         self.session_metadata_status_label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-        self.session_metadata_status_label.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        if not IS_WINDOWS:
+            self.session_metadata_status_label.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         self.session_metadata_status_label.setMinimumWidth(0)
         self.radius_status_label = QLabel("Circle Radius:")
         self.zoom_status_label = QLabel("Zoom Level:")
@@ -3953,19 +3983,28 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
         self.image_textbox.setMinimumWidth(72)
 
         # Set image label
-        self.image_name_label = QLabel('', self)
+        self.image_name_label = StatusLabel(self, Qt.ElideMiddle) if IS_WINDOWS else QLabel('', self)
 
         self.tool_status_label = QLabel('', self)
+        if IS_WINDOWS:
+            self.image_name_label.setMaximumWidth(264)
+            self.image_name_label.setMinimumWidth(80)
+            self.radius_status_label.setText("Radius")
+            self.zoom_status_label.setText("Zoom %")
+            self.frame_status_label.setText("Frame")
+            for label in (self.radius_status_label, self.zoom_status_label, self.frame_status_label,
+                          self.tool_status_label):
+                label.setContentsMargins(6, 0, 0, 0)
 
         # Metadata stays on the left; the live frame/view controls stay grouped on the right.
-        self.statusBar.addWidget(self.session_metadata_status_label, 1)
+        self.statusBar.addWidget(self.session_metadata_status_label, 2 if IS_WINDOWS else 1)
         self.statusBar.addPermanentWidget(self.radius_status_label)
         self.statusBar.addPermanentWidget(self.radius_textbox)
         self.statusBar.addPermanentWidget(self.zoom_status_label)
         self.statusBar.addPermanentWidget(self.zoom_textbox)
         self.statusBar.addPermanentWidget(self.frame_status_label)
         self.statusBar.addPermanentWidget(self.image_textbox)
-        self.statusBar.addPermanentWidget(self.image_name_label)
+        self.statusBar.addPermanentWidget(self.image_name_label, 1 if IS_WINDOWS else 0)
         self.statusBar.addPermanentWidget(self.tool_status_label)
 
         # Set the status bar
@@ -3997,6 +4036,12 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
     ##### END initUI() #####
 
     def finalize_initial_dock_layout(self):
+        if IS_WINDOWS:
+            # Lay out the viewport before fitting the first frame of a launch document.
+            self.resizeDocks([self.image_list_dock, self.tool_options_dock],
+                             [min(280, self.width() // 5), self.tool_options_widget.minimumWidth()],
+                             Qt.Horizontal)
+            self.resizeDocks([self.console_dock], [max(100, self.height() // 6)], Qt.Vertical)
         QTimer.singleShot(0, self.enforce_initial_right_dock_tab)
 
     def enforce_initial_right_dock_tab(self):
@@ -4067,12 +4112,19 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(6, 6, 6, 6)
         layout.setSpacing(6)
-        panel.setMinimumWidth(SIDE_PANEL_DEFAULT_WIDTH)
+        # Keep the last column of fixed-width tools clear of the vertical scrollbar.
+        if IS_WINDOWS:
+            scroll_width = self.style().pixelMetric(QStyle.PM_ScrollBarExtent)
+            panel.setMinimumWidth(TOOL_OPTIONS_CONTENT_WIDTH + 12 + scroll_width)
+        else:
+            panel.setMinimumWidth(SIDE_PANEL_DEFAULT_WIDTH)
         panel.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding)
 
         self.tool_options_mode_label = QLabel("Tool Options")
         self.tool_options_mode_label.setAlignment(Qt.AlignHCenter | Qt.AlignTop)
-        self.tool_options_mode_label.setStyleSheet("font-size: 13px; font-weight: 600; color: #4a4a4a;")
+        self.tool_options_mode_label.setStyleSheet(
+            "font-weight: 600;" if IS_WINDOWS else "font-size: 13px; font-weight: 600; color: #4a4a4a;"
+        )
         layout.addWidget(self.tool_options_mode_label)
 
         self.tool_options_stack = QStackedWidget(panel)
@@ -8549,7 +8601,11 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
         self.finder_panel.refresh_context()
         self.update_grayscale_plot_current_frame(force=True)
         if opening and not self.grayscale_plot_dock.isFloating():
-            self.resizeDocks([self.grayscale_plot_dock], [392], Qt.Vertical)
+            height = 392
+            if IS_WINDOWS:
+                # Leave space for the image and timeline, even on a short display.
+                height = max(232, min(height, self.height() // 2 - 8, self.height() - 300))
+            self.resizeDocks([self.grayscale_plot_dock], [height], Qt.Vertical)
 
     def zoom_slider_set_maximum(self):
         #set max zoom value so at max zoom each step is about 10 pixel
@@ -11145,7 +11201,6 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
 
         zoom_slider_height = max(28, zoom_slider.sizeHint().height(), zoom_slider.minimumSizeHint().height())
         zoom_slider.setFixedHeight(int(zoom_slider_height))
-        zoom_slider.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
 
         button_heights = [
             widget.sizeHint().height()
@@ -11182,6 +11237,8 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
                 self.view_slider_widget.layout().activate()
     
     def reset_status_bar_stylesheet(self, theme=None):
+        if IS_WINDOWS:
+            return  # The Fusion stylesheet follows the application palette.
         if darkdetect.isDark():
             self.statusBar.setStyleSheet(icescopy_stylesheet.dark_mode_status_bar_stylesheet)
             self.radius_textbox.setStyleSheet(icescopy_stylesheet.dark_mode_line_edit_style_sheet)
@@ -11455,6 +11512,7 @@ def main(argv=None):
     app.setApplicationVersion(__version__)
     if platform.system() == "Windows" and "Fusion" in QStyleFactory.keys():
         app.setStyle(QStyleFactory.create("Fusion"))
+        icescopy_stylesheet.apply_windows_style(app)
     app.setWindowIcon(QIcon(app_icon_path()))
     window = IceScopy()
     app.set_main_window(window)

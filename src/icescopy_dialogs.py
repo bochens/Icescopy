@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from PySide6.QtCore import Qt, QDate, QSignalBlocker
+from icescopy_stylesheet import IS_WINDOWS, window_size
 
 from icescopy_temperature_import import (
     CSU_COUNT_SOURCE_COMBINED,
@@ -119,6 +120,7 @@ def temperature_import_summary_text(summary, row_count, *, video_mode=False):
 
 
 TEMPERATURE_RESET_LABEL = "Reset After Warmed To (°C)"
+HINT_STYLE = "color: palette(text);" if IS_WINDOWS else "color: rgba(96, 96, 96, 255);"
 TEMPERATURE_RESET_DESCRIPTION = (
     "If reset is enabled, a new cycle starts once temperature warms back to the selected threshold."
 )
@@ -240,6 +242,9 @@ def choose_file(dialog, path_edit, title, file_filter, initial_dir):
 
 
 def _setup_fixed_width_scrolling_dialog(dialog, *, width, initial_height, minimum_height):
+    if IS_WINDOWS:
+        width, initial_height = window_size(dialog.screen(), width, initial_height)
+        minimum_height = min(initial_height, minimum_height)
     dialog.resize(width, initial_height)
     dialog.setMinimumWidth(width)
     dialog.setMaximumWidth(width)
@@ -253,7 +258,7 @@ def _setup_fixed_width_scrolling_dialog(dialog, *, width, initial_height, minimu
     scroll_area = QScrollArea(dialog)
     scroll_area.setFrameShape(QFrame.NoFrame)
     scroll_area.setWidgetResizable(True)
-    scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded if IS_WINDOWS else Qt.ScrollBarAlwaysOff)
     layout.addWidget(scroll_area, 1)
 
     scroll_contents = QWidget(scroll_area)
@@ -408,7 +413,7 @@ class CSUTemperatureImportDialog(QDialog):
             self,
         )
         hint_label.setWordWrap(True)
-        hint_label.setStyleSheet("color: rgba(96, 96, 96, 255);")
+        hint_label.setStyleSheet(HINT_STYLE)
         scroll_layout.addWidget(hint_label)
 
         button_box = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, self)
@@ -524,7 +529,7 @@ class UTKTemperatureImportDialog(QDialog):
             self,
         )
         hint_label.setWordWrap(True)
-        hint_label.setStyleSheet("color: rgba(96, 96, 96, 255);")
+        hint_label.setStyleSheet(HINT_STYLE)
         scroll_layout.addWidget(hint_label)
 
         button_box = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, self)
@@ -627,7 +632,7 @@ class TAMUTemperatureImportDialog(QDialog):
             self,
         )
         hint_label.setWordWrap(True)
-        hint_label.setStyleSheet("color: rgba(96, 96, 96, 255);")
+        hint_label.setStyleSheet(HINT_STYLE)
         hint_label.setContentsMargins(2, 2, 2, 0)
         scroll_layout.addWidget(hint_label)
 
@@ -746,7 +751,7 @@ class PKUTemperatureImportDialog(QDialog):
             self,
         )
         hint_label.setWordWrap(True)
-        hint_label.setStyleSheet("color: rgba(96, 96, 96, 255);")
+        hint_label.setStyleSheet(HINT_STYLE)
         hint_label.setContentsMargins(2, 2, 2, 0)
         scroll_layout.addWidget(hint_label)
 
@@ -809,10 +814,11 @@ class StandardTemperatureImportDialog(QDialog):
         self.main_window = main_window
         self.video_mode = bool(video_mode)
         self.setWindowTitle("Standard temperature CSV import")
-        self.resize(640, 620)
-        self.setMinimumWidth(640)
-        self.setMaximumWidth(640)
-        self.setMinimumHeight(540)
+        width, height = window_size(self.screen(), 640, 620) if IS_WINDOWS else (640, 620)
+        self.resize(width, height)
+        self.setMinimumWidth(width)
+        self.setMaximumWidth(width)
+        self.setMinimumHeight(min(540, height))
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(18, 18, 18, 18)
@@ -821,7 +827,7 @@ class StandardTemperatureImportDialog(QDialog):
         self.scroll_area = QScrollArea(self)
         self.scroll_area.setFrameShape(QFrame.NoFrame)
         self.scroll_area.setWidgetResizable(True)
-        self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded if IS_WINDOWS else Qt.ScrollBarAlwaysOff)
         layout.addWidget(self.scroll_area, 1)
 
         self.scroll_contents = QWidget(self.scroll_area)
@@ -937,7 +943,7 @@ class StandardTemperatureImportDialog(QDialog):
 
         self.image_timestamp_test_label = QLabel(self)
         self.image_timestamp_test_label.setWordWrap(True)
-        self.image_timestamp_test_label.setStyleSheet("color: rgba(96, 96, 96, 255);")
+        self.image_timestamp_test_label.setStyleSheet(HINT_STYLE)
         self.image_form.addRow(self.image_timestamp_test_label)
 
         self.scroll_contents_layout.addLayout(self.image_form)
@@ -1008,7 +1014,7 @@ class StandardTemperatureImportDialog(QDialog):
         )
         hint_label.setTextFormat(Qt.RichText)
         hint_label.setWordWrap(True)
-        hint_label.setStyleSheet("color: rgba(96, 96, 96, 255);")
+        hint_label.setStyleSheet(HINT_STYLE)
         hint_label.setContentsMargins(2, 2, 2, 0)
         self.scroll_contents_layout.addWidget(hint_label)
 
