@@ -15,4 +15,4 @@ A rerun replaces manual marks for the affected cells and clears temperature coun
 
 [Download Icescopy 2.7.0 for Apple Silicon Macs](https://github.com/bochens/Icescopy/releases/download/v2.7.0/Icescopy-macos-arm64.zip). Save your work, quit Icescopy, unzip the download and replace **Icescopy.app** in Applications. This build is ad-hoc signed and has no Apple notarization. See [installation help](https://github.com/bochens/Icescopy/blob/main/wiki/Installation-and-Setup.md).
 
-The [Windows installer](https://github.com/bochens/Icescopy/releases/download/v2.6.4/Icescopy-windows-installer.exe) remains at 2.6.4. For INP concentration analysis, install [INP-toolkit 0.4.6](https://github.com/bochens/inptk/releases/tag/v0.4.6) separately.
+[Download Icescopy 2.7.0 for Windows x64](https://github.com/bochens/Icescopy/releases/download/v2.7.0/Icescopy-windows-installer.exe). Save your work, close Icescopy and run the installer. For INP concentration analysis, install [INP-toolkit 0.4.6](https://github.com/bochens/inptk/releases/tag/v0.4.6) separately.
