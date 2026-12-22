@@ -21,7 +21,7 @@ def create_finder_fields(self):
 
 ### `update_method_visibility`
 
-[Source](../src/icescopy_finder_panel.py#L102)
+[Source](../src/icescopy_finder_panel.py#L108)
 
 ```python
 def update_method_visibility(self):

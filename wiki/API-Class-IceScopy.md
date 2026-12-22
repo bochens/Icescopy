@@ -31,7 +31,7 @@ def set_frame_source(self, frame_source, *, reset_frame_ids=True):
 
 ### `outputData`
 
-[Source](../src/Icescopy.py#L10897)
+[Source](../src/Icescopy.py#L10899)
 
 ```python
 def outputData(self, *, selected_only=False):
@@ -39,7 +39,7 @@ def outputData(self, *, selected_only=False):
 
 ### `out_put_interpolation`
 
-[Source](../src/Icescopy.py#L10994)
+[Source](../src/Icescopy.py#L10996)
 
 ```python
 def out_put_interpolation(self, analysis_frame_ranges=None, targets=None):
@@ -47,7 +47,7 @@ def out_put_interpolation(self, analysis_frame_ranges=None, targets=None):
 
 ### `onThreadFinished`
 
-[Source](../src/Icescopy.py#L11042)
+[Source](../src/Icescopy.py#L11044)
 
 ```python
 def onThreadFinished(self):
@@ -192,7 +192,7 @@ def navigate_to_freeze_event(self, direction):
 
 ### `update_freeze_event_button_appearance`
 
-[Source](../src/Icescopy.py#L11285)
+[Source](../src/Icescopy.py#L11287)
 
 ```python
 def update_freeze_event_button_appearance(self):
@@ -224,7 +224,7 @@ def push_cell_history(self, text, before_state, include_analysis=False):
 
 ### `closeEvent`
 
-[Source](../src/Icescopy.py#L11468)
+[Source](../src/Icescopy.py#L11470)
 
 ```python
 def closeEvent(self, event):

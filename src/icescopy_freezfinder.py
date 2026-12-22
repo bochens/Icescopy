@@ -18,6 +18,8 @@ DEFAULT_CONVOLUTION_HALF_WINDOW_POINTS = DEFAULT_PREFERENCE_VALUES["ConvolutionH
 DEFAULT_CONVOLUTION_RAMP_POINTS = DEFAULT_PREFERENCE_VALUES["ConvolutionRampPoints"]
 DEFAULT_ONSET_MODE = DEFAULT_PREFERENCE_VALUES["FreezeFinderOnsetMode"]
 DEFAULT_ONSET_PERCENT = DEFAULT_PREFERENCE_VALUES["FreezeFinderOnsetPercent"]
+DEFAULT_BASELINE_START_FRAMES = DEFAULT_PREFERENCE_VALUES["FreezeFinderBaselineStartFrames"]
+DEFAULT_BASELINE_END_FRAMES = DEFAULT_PREFERENCE_VALUES["FreezeFinderBaselineEndFrames"]
 DEFAULT_FREEZE_FINDER_DETECT_BRIGHTENING = DEFAULT_PREFERENCE_VALUES["FreezeFinderDetectBrightening"]
 
 
@@ -40,6 +42,8 @@ def compute_freeze_result_rows(
     onset_percent=DEFAULT_ONSET_PERCENT,
     cycle_ids=None,
     brightness_events=None,
+    baseline_start_frames=DEFAULT_BASELINE_START_FRAMES,
+    baseline_end_frames=DEFAULT_BASELINE_END_FRAMES,
 ):
     freeze_result_rows = []
     peak_indexes_by_cell = []
@@ -75,6 +79,7 @@ def compute_freeze_result_rows(
             convolution_half_window_points=convolution_half_window_points,
             convolution_ramp_points=convolution_ramp_points, detect_brightening=detect_brightening,
             onset_mode=onset_mode, onset_percent=onset_percent,
+            baseline_start_frames=baseline_start_frames, baseline_end_frames=baseline_end_frames,
             image_datetime_array=image_datetime_array, cycle_ids=cycle_ids,
             frame_indexes=resolved_frame_indexes, brightness_events=details,
         )
@@ -142,26 +147,15 @@ def acquisition_seconds(values):
     return seconds
 
 
-def _brightness_crossing(raw, seconds, peak, peaks, percent, brightening, frames, half_window):
+def _brightness_crossing(raw, peak, peaks, percent, brightening, frames, half_window, near, far):
     """Keep the peak for review even when the images cannot establish a crossing."""
     result = dict(peak=int(frames[peak]), frame=None, previous=None, review=[])
     issues = result["review"]
-    if not np.isfinite(seconds[peak]):
-        issues.append("Missing acquisition time")
-        return result
-    # Only use consecutive, strictly increasing times around this peak.
-    left = right = peak
-    while left and seconds[left-1] < seconds[left] and seconds[peak]-seconds[left-1] <= 45:
-        left -= 1
-    while right+1 < len(raw) and seconds[right+1] > seconds[right] and seconds[right+1]-seconds[peak] <= 45:
-        right += 1
+    # Offsets are inclusive on both sides. Use only measured frames in this run.
+    left, right = max(0, peak-far), min(len(raw)-1, peak+far)
     window = raw[left:right+1]
-    elapsed = np.round(seconds[left:right+1] - seconds[peak], 6)
-    before, after = window[elapsed <= -25], window[elapsed >= 25]
-    if (left and elapsed[0] > -45 and not seconds[left-1] < seconds[left]) or (
-            right+1 < len(raw) and elapsed[-1] < 45 and not seconds[right+1] > seconds[right]):
-        issues.append("Missing or non-increasing acquisition times")
-        return result
+    before = raw[left:max(0, peak-near+1)]
+    after = raw[peak+near:right+1]
     # A short excursion can move the filtered peak several frames away from
     # the bad image. Inspect the filter support even at slow capture rates.
     span = half_window or len(raw)
@@ -175,8 +169,10 @@ def _brightness_crossing(raw, seconds, peak, peaks, percent, brightening, frames
     if np.any((np.abs(steps[1:]) >= 16) & (np.abs(steps[:-1]) >= 16) & (steps[1:]*steps[:-1] < 0)):
         issues.append("Possible exposure jump")
     if not len(before) or not len(after):
-        issues.append("Need images 25–45 s before and after peak")
+        issues.append(f"Need frames {near}–{far} before and after peak")
         return result
+    if min(len(before), len(after)) < far-near+1:
+        issues.append("Partial baseline")
     liquid, frozen = float(np.median(before)), float(np.median(after))
     threshold = liquid + (frozen-liquid) * percent / 100
     result.update(liquid=liquid, frozen=frozen, threshold=threshold)
@@ -210,6 +206,8 @@ def compute_freeze_event_indexes(
     cycle_ids=None,
     frame_indexes=None,
     brightness_events=None,
+    baseline_start_frames=DEFAULT_BASELINE_START_FRAMES,
+    baseline_end_frames=DEFAULT_BASELINE_END_FRAMES,
 ):
     """Return positions in the input series. Review details use original frame IDs."""
     if onset_mode not in (*ONSET_MODES, "auto", "relative"):
@@ -219,18 +217,21 @@ def compute_freeze_event_indexes(
     raw = np.asarray(raw_grayscale, dtype=float)
     runs = contiguous_finite_runs(raw)
     if onset_mode == "total":
+        near, far = baseline_start_frames, baseline_end_frames
+        if not (isinstance(near, (int, np.integer)) and isinstance(far, (int, np.integer))
+                and 1 <= near <= far <= 9999):
+            raise ValueError("Baseline offsets must be ordered whole frames from 1 to 9999.")
         frames = np.arange(len(raw)) if frame_indexes is None else np.asarray(frame_indexes)
-        seconds = (np.full(len(raw), np.nan) if image_datetime_array is None
-                   else acquisition_seconds(image_datetime_array))
-        if len(seconds) != len(raw) or len(frames) != len(raw):
+        seconds = None if image_datetime_array is None else acquisition_seconds(image_datetime_array)
+        if len(frames) != len(raw) or (seconds is not None and len(seconds) != len(raw)):
             raise ValueError("Grayscale, frame IDs and acquisition times must align.")
+        has_clock = seconds is not None and np.isfinite(seconds).any()
         split = np.diff(frames) != 1
         if cycle_ids is not None:
             cycles = np.asarray(cycle_ids)
             if len(cycles) != len(raw):
                 raise ValueError("Cooling cycles must align with the images.")
             split |= cycles[1:] != cycles[:-1]
-            seconds = np.where([c is not None and c != "" for c in cycles], seconds, np.nan)
         cuts = np.flatnonzero(split) + 1
         if cuts.size:
             parts = []
@@ -249,9 +250,16 @@ def compute_freeze_event_indexes(
             events.extend(start + peaks)
             continue
         for peak in peaks:
-            detail = _brightness_crossing(raw[start:end], seconds[start:end], peak, peaks,
-                                          onset_percent, detect_brightening, frames[start:end],
-                                          convolution_half_window_points)
+            detail = _brightness_crossing(raw[start:end], peak, peaks, onset_percent,
+                                          detect_brightening, frames[start:end],
+                                          convolution_half_window_points, near, far)
+            if cycle_ids is not None and cycles[start] in (None, ""):
+                detail.update(frame=None, previous=None)
+                detail["review"].append("Unknown cooling cycle")
+            if has_clock:
+                times = seconds[max(start, start+peak-far):min(end, start+peak+far+1)]
+                if not np.isfinite(times).all() or np.any(np.diff(times) <= 0):
+                    detail["review"].append("Missing or non-increasing acquisition times")
             if brightness_events is not None:
                 brightness_events.append(detail)
             if detail["frame"] is not None:

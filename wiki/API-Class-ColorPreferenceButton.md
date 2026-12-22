@@ -3,7 +3,7 @@
 
 Edits a color preference through a native color picker.
 
-[Module](API-Module-icescopy-aux.md) | [Source](../src/icescopy_aux.py#L125) | [API index](API-Reference.md)
+[Module](API-Module-icescopy-aux.md) | [Source](../src/icescopy_aux.py#L127) | [API index](API-Reference.md)
 
 **Bases:** `QPushButton`.
 
@@ -13,7 +13,7 @@ Declarations include `self` or `cls` as written in the source. Qt event handlers
 
 ### `choose_color`
 
-[Source](../src/icescopy_aux.py#L161)
+[Source](../src/icescopy_aux.py#L163)
 
 ```python
 def choose_color(self):
@@ -21,7 +21,7 @@ def choose_color(self):
 
 ### `set_color_value`
 
-[Source](../src/icescopy_aux.py#L167)
+[Source](../src/icescopy_aux.py#L169)
 
 ```python
 def set_color_value(self, color_value):
@@ -29,7 +29,7 @@ def set_color_value(self, color_value):
 
 ### `color_value`
 
-[Source](../src/icescopy_aux.py#L171)
+[Source](../src/icescopy_aux.py#L173)
 
 ```python
 def color_value(self):

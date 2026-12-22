@@ -420,7 +420,8 @@ class FreezeCountTimeseriesMixin:
                     continue
                 for key in ("previous", "frame"):
                     index = item[key]
-                    photo = {"image_name": self.frame_name(index), "time_s": float(times[index])}
+                    photo = {"image_name": self.frame_name(index),
+                             "time_s": float(times[index]) if np.isfinite(times[index]) else None}
                     if matched and matched[index]:
                         row = dict(zip(headers, matched[index]))
                         photo.update(timestamp=row["timestamp"],

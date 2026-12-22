@@ -63,6 +63,13 @@ class PreferenceLoadingTests(unittest.TestCase):
         self.assertEqual(result["FreezeFinderOnsetPercent"], 25)
         self.assertEqual(len(result["_load_warnings"]), 2)
 
+    def test_reversed_baseline_offsets_restore_the_pair(self):
+        result = self.load("<FreezeFinderBaselineStartFrames>40</FreezeFinderBaselineStartFrames>"
+                           "<FreezeFinderBaselineEndFrames>20</FreezeFinderBaselineEndFrames>")
+        self.assertEqual(result["FreezeFinderBaselineStartFrames"], 15)
+        self.assertEqual(result["FreezeFinderBaselineEndFrames"], 25)
+        self.assertIn("baseline range", result["_load_warnings"][0])
+
     def test_legacy_relative_preferences_do_not_set_total_percentage(self):
         result = self.load("<FreezeFinderOnsetMode>relative</FreezeFinderOnsetMode>"
                            "<FreezeFinderOnsetPercent>75</FreezeFinderOnsetPercent>")

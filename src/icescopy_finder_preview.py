@@ -596,6 +596,8 @@ class FinderPreview(QWidget):
         saved = finder_for_cells(self.run, [cell]).get("parameters", {})
         legacy = {"auto": "Automatic", "relative": f"{saved.get('onset_percent', 50)}% of max change"}
         recorded = legacy.get(saved.get("onset_mode"))
+        if saved.get("onset_mode") == "total" and "baseline_start_frames" not in saved:
+            recorded = "based on elapsed seconds"
         self.recorded_key.setToolTip(f"Saved timing was {recorded}. Run uses the timing shown in the panel."
                                      if recorded else "")
         self.recorded_key.show()

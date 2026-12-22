@@ -55,6 +55,8 @@ def read_preference_values(path):
         "GridTiltWheelStep": (float, 0.1, 90.0),
         "FreezeFinderWidth": (float, 0.1, 100000.0),
         "FreezeFinderOnsetPercent": (int, 1, 100),
+        "FreezeFinderBaselineStartFrames": (int, 1, 9999),
+        "FreezeFinderBaselineEndFrames": (int, 1, 9999),
         "OpticalHistoryFrames": (int, 1, 1000),
         "OpticalSigmaPixels": (float, 0.0, 20.0),
         "OpticalThreshold": (float, 0.01, 255.0),
@@ -91,6 +93,13 @@ def read_preference_values(path):
                 f"{key}: ignored {element.text!r}; expected a finite number "
                 f"from {minimum:g} to {maximum:g}."
             )
+
+    start, end = "FreezeFinderBaselineStartFrames", "FreezeFinderBaselineEndFrames"
+    if start in preferences or end in preferences:
+        if start not in preferences or end not in preferences or preferences[start] > preferences[end]:
+            warnings.append("Invalid brightness baseline range. Using the default frame range.")
+            preferences.pop(start, None)
+            preferences.pop(end, None)
 
     method = root.findtext("FreezeFinderMethod")
     if method is not None:

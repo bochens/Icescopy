@@ -35,7 +35,7 @@ class FreezeFinderPaddingTests(unittest.TestCase):
                 self.assertEqual(marks(onset_mode="total", onset_percent=percent,
                                        image_datetime_array=np.arange(len(raw))*2), [frame])
 
-    def test_total_brightness_uses_time_and_first_confirmed_crossing_in_both_directions(self):
+    def test_total_brightness_marks_first_confirmed_crossing_in_both_directions(self):
         stamps = np.arange(61, dtype=float)*2
         stamps[29:32] = [57, 60, 61]
         raw = np.r_[np.full(28, 180.), 169, 180, 170, 166, np.full(29, 140.)]
@@ -53,20 +53,46 @@ class FreezeFinderPaddingTests(unittest.TestCase):
             self.assertEqual(event["previous"], 329)
             self.assertEqual(event["frame"], 330)
 
-    def test_total_brightness_keeps_unresolved_peaks_out_of_marks(self):
+    def test_baseline_uses_inclusive_frame_offsets_at_any_cadence(self):
+        raw = np.repeat([180., 140.], 30)
+        raw[22:26] = [184, 183, 182, 181]
+        raw[35:39] = [139, 138, 137, 136]
+        for times in (None, np.full(60, np.nan), np.arange(60)*60, np.arange(60)**2):
+            details = []
+            marks = compute_freeze_event_indexes(
+                raw, onset_mode="total", image_datetime_array=times, brightness_events=details,
+                baseline_start_frames=5, baseline_end_frames=8,
+            )
+            self.assertEqual(marks.tolist(), [30])
+            event, = details
+            self.assertEqual((event["liquid"], event["frozen"], event["threshold"]), (182.5, 137.5, 171.25))
+            self.assertEqual(event["review"], [])
+
+    def test_bad_times_warn_without_moving_a_frame_based_mark(self):
         raw = np.repeat([180., 140.], 30)
         times = np.arange(len(raw))*2.
-        for invalid in (None, times*30, np.where(times == 58, np.nan, times),
-                        np.where(times == 60, 58, times)):
+        for invalid in (np.where(times == 58, np.nan, times), np.where(times == 60, 58, times)):
             details = []
             marks = compute_freeze_event_indexes(raw, onset_mode="total", image_datetime_array=invalid,
                                                  brightness_events=details)
-            self.assertEqual(marks.tolist(), [])
-            self.assertEqual(details[0]["peak"], 30)
-            self.assertTrue(details[0]["review"])
-        for args in (dict(cycle_ids=times >= 60), dict(frame_indexes=times//2 + (times >= 60))):
+            self.assertEqual(marks.tolist(), [30])
+            self.assertIn("Missing or non-increasing acquisition times", details[0]["review"])
+
+    def test_total_brightness_does_not_bridge_cycles_or_missing_measurements(self):
+        raw = np.repeat([180., 140.], 30)
+        frames = np.arange(len(raw))
+        for args in (dict(cycle_ids=frames >= 30), dict(frame_indexes=frames + (frames >= 30)),
+                     dict(cycle_ids=[0]*20 + [None]*20 + [1]*20)):
             self.assertEqual(compute_freeze_event_indexes(
-                raw, onset_mode="total", image_datetime_array=times, **args).tolist(), [])
+                raw, onset_mode="total", **args).tolist(), [])
+        for gap in (21, 39):
+            broken = raw.copy()
+            broken[gap] = np.nan
+            details = []
+            self.assertEqual(compute_freeze_event_indexes(
+                broken, onset_mode="total", brightness_events=details).tolist(), [])
+            self.assertEqual(details[0]["peak"], 30)
+            self.assertIn("Need frames", details[0]["review"][0])
 
     def test_total_brightness_respects_finite_runs_and_original_ids(self):
         raw = np.r_[np.full(15, 100.), np.nan, np.repeat([180., 140.], 30)]
@@ -114,6 +140,10 @@ class FreezeFinderPaddingTests(unittest.TestCase):
             self.assertEqual(rows, [["cell_0", str(i), f"image_{i}"] for i in (first, 371)])
 
     def test_invalid_refinement_settings_are_reported(self):
+        for near, far in ((-1, 5), (10, 5), (0, 0), (1.5, 4), (1, 10000)):
+            with self.assertRaises(ValueError):
+                compute_freeze_event_indexes([1, 2], onset_mode="total", baseline_start_frames=near,
+                                             baseline_end_frames=far)
         with self.assertRaises(ValueError):
             compute_freeze_event_indexes([1, 2], onset_mode="unknown")
         for percent in (0, 101, np.nan):

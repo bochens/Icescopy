@@ -507,7 +507,7 @@
     },
     "icescopy_freezfinder": {
       "summary": "Mean grayscale convolution, peak timing and confirmed brightness crossings.",
-      "details": "Preview and Run share `compute_freeze_event_indexes()`. The `off` mode marks the filtered peak. The `total` mode uses acquisition times and the liquid and frozen medians around the peak. It returns local positions and optionally collects peak and crossing details with original frame indexes. Missing measurements, discontinuous frame indexes and cooling cycles separate the search windows. Legacy `auto` and `relative` rules retain their original meanings. `compute_freeze_result_rows()` maps each mark back to the original image for export.",
+      "details": "Preview and Run share `compute_freeze_event_indexes()`. The `off` mode marks the filtered peak. The `total` mode measures liquid and frozen medians at inclusive frame offsets on either side of that peak. Timestamps are optional and do not determine the crossing. It returns local positions and optionally collects peak and crossing details with original frame indexes. Missing measurements, discontinuous frame indexes and cooling cycles separate the search windows. Legacy `auto` and `relative` rules retain their original meanings. `compute_freeze_result_rows()` maps each mark back to the original image for export.",
       "functions": [
         "compute_freeze_result_rows",
         "compute_freeze_event_indexes",

@@ -15,7 +15,7 @@ Declarations include `self` or `cls` as written in the source. Qt event handlers
 
 ### `freeze_review_cycle_ids`
 
-[Source](../src/icescopy_freeze_count_timeseries.py#L430)
+[Source](../src/icescopy_freeze_count_timeseries.py#L431)
 
 ```python
 def freeze_review_cycle_ids(self):
@@ -39,7 +39,7 @@ def record_brightness_observations(self, events):
 
 ### `build_freeze_count_timeseries_sample_groups`
 
-[Source](../src/icescopy_freeze_count_timeseries.py#L434)
+[Source](../src/icescopy_freeze_count_timeseries.py#L435)
 
 ```python
 def build_freeze_count_timeseries_sample_groups(self, grouping_mode='samples'):
@@ -47,7 +47,7 @@ def build_freeze_count_timeseries_sample_groups(self, grouping_mode='samples'):
 
 ### `build_standard_freeze_count_timeseries_results`
 
-[Source](../src/icescopy_freeze_count_timeseries.py#L810)
+[Source](../src/icescopy_freeze_count_timeseries.py#L811)
 
 ```python
 def build_standard_freeze_count_timeseries_results(self, parsed_timeseries, image_timestamp_source=IMAGE_TIMESTAMP_SOURCE_FILENAME, image_timestamp_style=TIMESTAMP_STYLE_AUTO, generated_start_text='', frame_interval_seconds=None, temperature_timestamp_style=TIMESTAMP_STYLE_AUTO, temperature_unit=TEMPERATURE_UNIT_CELSIUS, reset_temperature=None, timing_context=None, stop_at_last_image=True, leave_out_warming=True, warming_tolerance_c=None):
@@ -55,7 +55,7 @@ def build_standard_freeze_count_timeseries_results(self, parsed_timeseries, imag
 
 ### `build_csu_freeze_count_timeseries_results`
 
-[Source](../src/icescopy_freeze_count_timeseries.py#L911)
+[Source](../src/icescopy_freeze_count_timeseries.py#L912)
 
 ```python
 def build_csu_freeze_count_timeseries_results(self, parsed_data, reset_temperature=None, count_source=CSU_COUNT_SOURCE_COMBINED, stop_at_last_image=True, leave_out_warming=True, warming_tolerance_c=None):
@@ -63,7 +63,7 @@ def build_csu_freeze_count_timeseries_results(self, parsed_data, reset_temperatu
 
 ### `build_tamu_freeze_count_timeseries_results`
 
-[Source](../src/icescopy_freeze_count_timeseries.py#L1268)
+[Source](../src/icescopy_freeze_count_timeseries.py#L1269)
 
 ```python
 def build_tamu_freeze_count_timeseries_results(self, parsed_timeseries, calibration_by_well=None, reset_temperature=None, stop_at_last_image=True, leave_out_warming=True, warming_tolerance_c=None):
@@ -71,7 +71,7 @@ def build_tamu_freeze_count_timeseries_results(self, parsed_timeseries, calibrat
 
 ### `build_pku_linksys32_freeze_count_timeseries_results`
 
-[Source](../src/icescopy_freeze_count_timeseries.py#L1346)
+[Source](../src/icescopy_freeze_count_timeseries.py#L1347)
 
 ```python
 def build_pku_linksys32_freeze_count_timeseries_results(self, parsed_timeseries, reset_temperature=None, stop_at_last_image=True, leave_out_warming=True, warming_tolerance_c=None):

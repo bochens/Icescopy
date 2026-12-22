@@ -5,29 +5,29 @@ Mean grayscale convolution, peak timing and confirmed brightness crossings.
 
 [Source](../src/icescopy_freezfinder.py) | [API index](API-Reference.md)
 
-Preview and Run share `compute_freeze_event_indexes()`. The `off` mode marks the filtered peak. The `total` mode uses acquisition times and the liquid and frozen medians around the peak. It returns local positions and optionally collects peak and crossing details with original frame indexes. Missing measurements, discontinuous frame indexes and cooling cycles separate the search windows. Legacy `auto` and `relative` rules retain their original meanings. `compute_freeze_result_rows()` maps each mark back to the original image for export.
+Preview and Run share `compute_freeze_event_indexes()`. The `off` mode marks the filtered peak. The `total` mode measures liquid and frozen medians at inclusive frame offsets on either side of that peak. Timestamps are optional and do not determine the crossing. It returns local positions and optionally collects peak and crossing details with original frame indexes. Missing measurements, discontinuous frame indexes and cooling cycles separate the search windows. Legacy `auto` and `relative` rules retain their original meanings. `compute_freeze_result_rows()` maps each mark back to the original image for export.
 
 ## Selected functions
 
 ### `compute_freeze_result_rows`
 
-[Source](../src/icescopy_freezfinder.py#L24)
+[Source](../src/icescopy_freezfinder.py#L26)
 
 ```python
-def compute_freeze_result_rows(filename_array, image_datetime_array, image_grayscale_data, width=DEFAULT_FREEZE_FINDER_WIDTH, prominence=DEFAULT_FREEZE_FINDER_PROMINENCE, head_extend_points=DEFAULT_FREEZE_FINDER_HEAD_EXTEND_POINTS, tail_extend_points=DEFAULT_FREEZE_FINDER_TAIL_EXTEND_POINTS, convolution_half_window_points=DEFAULT_CONVOLUTION_HALF_WINDOW_POINTS, convolution_ramp_points=DEFAULT_CONVOLUTION_RAMP_POINTS, detect_brightening=DEFAULT_FREEZE_FINDER_DETECT_BRIGHTENING, cell_ids=None, interpolated_image_temps=None, correction_func=None, frame_indexes=None, onset_mode=DEFAULT_ONSET_MODE, onset_percent=DEFAULT_ONSET_PERCENT, cycle_ids=None, brightness_events=None):
+def compute_freeze_result_rows(filename_array, image_datetime_array, image_grayscale_data, width=DEFAULT_FREEZE_FINDER_WIDTH, prominence=DEFAULT_FREEZE_FINDER_PROMINENCE, head_extend_points=DEFAULT_FREEZE_FINDER_HEAD_EXTEND_POINTS, tail_extend_points=DEFAULT_FREEZE_FINDER_TAIL_EXTEND_POINTS, convolution_half_window_points=DEFAULT_CONVOLUTION_HALF_WINDOW_POINTS, convolution_ramp_points=DEFAULT_CONVOLUTION_RAMP_POINTS, detect_brightening=DEFAULT_FREEZE_FINDER_DETECT_BRIGHTENING, cell_ids=None, interpolated_image_temps=None, correction_func=None, frame_indexes=None, onset_mode=DEFAULT_ONSET_MODE, onset_percent=DEFAULT_ONSET_PERCENT, cycle_ids=None, brightness_events=None, baseline_start_frames=DEFAULT_BASELINE_START_FRAMES, baseline_end_frames=DEFAULT_BASELINE_END_FRAMES):
 ```
 
 ### `compute_freeze_event_indexes`
 
-[Source](../src/icescopy_freezfinder.py#L198)
+[Source](../src/icescopy_freezfinder.py#L194)
 
 ```python
-def compute_freeze_event_indexes(raw_grayscale, width=DEFAULT_FREEZE_FINDER_WIDTH, prominence=DEFAULT_FREEZE_FINDER_PROMINENCE, head_extend_points=DEFAULT_FREEZE_FINDER_HEAD_EXTEND_POINTS, tail_extend_points=DEFAULT_FREEZE_FINDER_TAIL_EXTEND_POINTS, convolution_half_window_points=DEFAULT_CONVOLUTION_HALF_WINDOW_POINTS, convolution_ramp_points=DEFAULT_CONVOLUTION_RAMP_POINTS, detect_brightening=DEFAULT_FREEZE_FINDER_DETECT_BRIGHTENING, onset_mode=DEFAULT_ONSET_MODE, onset_percent=DEFAULT_ONSET_PERCENT, image_datetime_array=None, cycle_ids=None, frame_indexes=None, brightness_events=None):
+def compute_freeze_event_indexes(raw_grayscale, width=DEFAULT_FREEZE_FINDER_WIDTH, prominence=DEFAULT_FREEZE_FINDER_PROMINENCE, head_extend_points=DEFAULT_FREEZE_FINDER_HEAD_EXTEND_POINTS, tail_extend_points=DEFAULT_FREEZE_FINDER_TAIL_EXTEND_POINTS, convolution_half_window_points=DEFAULT_CONVOLUTION_HALF_WINDOW_POINTS, convolution_ramp_points=DEFAULT_CONVOLUTION_RAMP_POINTS, detect_brightening=DEFAULT_FREEZE_FINDER_DETECT_BRIGHTENING, onset_mode=DEFAULT_ONSET_MODE, onset_percent=DEFAULT_ONSET_PERCENT, image_datetime_array=None, cycle_ids=None, frame_indexes=None, brightness_events=None, baseline_start_frames=DEFAULT_BASELINE_START_FRAMES, baseline_end_frames=DEFAULT_BASELINE_END_FRAMES):
 ```
 
 ### `acquisition_seconds`
 
-[Source](../src/icescopy_freezfinder.py#L121)
+[Source](../src/icescopy_freezfinder.py#L126)
 
 ```python
 def acquisition_seconds(values):
@@ -35,7 +35,7 @@ def acquisition_seconds(values):
 
 ### `contiguous_finite_runs`
 
-[Source](../src/icescopy_freezfinder.py#L100)
+[Source](../src/icescopy_freezfinder.py#L105)
 
 ```python
 def contiguous_finite_runs(values):
@@ -43,7 +43,7 @@ def contiguous_finite_runs(values):
 
 ### `build_convolution_kernel`
 
-[Source](../src/icescopy_freezfinder.py#L383)
+[Source](../src/icescopy_freezfinder.py#L391)
 
 ```python
 def build_convolution_kernel(signal_length, convolution_half_window_points=DEFAULT_CONVOLUTION_HALF_WINDOW_POINTS, convolution_ramp_points=DEFAULT_CONVOLUTION_RAMP_POINTS):
@@ -51,7 +51,7 @@ def build_convolution_kernel(signal_length, convolution_half_window_points=DEFAU
 
 ### `compute_convolution_timeseries`
 
-[Source](../src/icescopy_freezfinder.py#L437)
+[Source](../src/icescopy_freezfinder.py#L445)
 
 ```python
 def compute_convolution_timeseries(grayscale_values, head_extend_points=DEFAULT_FREEZE_FINDER_HEAD_EXTEND_POINTS, tail_extend_points=DEFAULT_FREEZE_FINDER_TAIL_EXTEND_POINTS, convolution_half_window_points=DEFAULT_CONVOLUTION_HALF_WINDOW_POINTS, convolution_ramp_points=DEFAULT_CONVOLUTION_RAMP_POINTS):
@@ -59,7 +59,7 @@ def compute_convolution_timeseries(grayscale_values, head_extend_points=DEFAULT_
 
 ### `refine_event_index_from_raw_timeseries`
 
-[Source](../src/icescopy_freezfinder.py#L312)
+[Source](../src/icescopy_freezfinder.py#L320)
 
 ```python
 def refine_event_index_from_raw_timeseries(raw_grayscale, peak_index, left_ip, right_ip, center_offset, max_frame_index, onset_diff_fraction=None, detect_brightening=DEFAULT_FREEZE_FINDER_DETECT_BRIGHTENING):

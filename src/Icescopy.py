@@ -10886,6 +10886,8 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
             freeze_finder_detect_brightening=parameters.get("detect_brightening", self.freeze_finder_detect_brightening),
             onset_mode=mode,
             onset_percent=parameters.get("onset_percent", self.finder_defaults["FreezeFinderOnsetPercent"]),
+            baseline_start_frames=parameters.get("baseline_start_frames", self.finder_defaults["FreezeFinderBaselineStartFrames"]),
+            baseline_end_frames=parameters.get("baseline_end_frames", self.finder_defaults["FreezeFinderBaselineEndFrames"]),
             acquisition_times=times,
             cycle_ids=cycles,
             optical_settings=optical,

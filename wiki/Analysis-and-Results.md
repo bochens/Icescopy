@@ -99,18 +99,19 @@ The filter first finds a peak or dip that passes the width and prominence checks
 | **Peak** | Marks the filtered peak or dip. A peak between frames is assigned to the later image. |
 | **% of total brightness change** | Marks the first image that crosses the chosen level and stays across it in the next image. |
 
-For the percentage option, import temperatures with image timestamps or use timestamped filenames or video frames. Icescopy takes the median brightness of the selected cell 25–45 seconds before the peak (liquid) and 25–45 seconds after it (frozen). At 25%, a drop from 180 to 140 crosses at 170. A rise from 140 to 180 crosses at 150.
+Both choices use the convolution peak. For the percentage option, **Baseline (frames)** sets how far from the peak to measure the cell’s raw mean brightness. With the default range of 15–25 and a peak at frame 100, Icescopy takes the median of frames 75–85 for the liquid level and 115–125 for the frozen level. Choose ranges where the brightness is steady on both sides of the transition.
 
-Within 45 seconds on either side of the peak, the previous image must be on the liquid side of the level. The crossing and the next image must both reach or pass it. The proposed mark stays on the crossing image. This measures a visible change in the droplet.
+At 25%, a drop from 180 to 140 crosses at 170. A rise from 140 to 180 crosses at 150. Icescopy searches from the earliest to the latest baseline frame. The previous image must be on the liquid side of the threshold. The crossing image and the next image must both reach or pass it. The mark goes on the first confirmed crossing. Timestamps are optional for detection and are used to match temperatures when available.
 
-Select one cell to compare the two levels, threshold, peak and proposed mark with **Recorded**. Changing the percentage updates the preview. Only **Run** replaces marks. Older sessions keep their original settings and manual marks. Their **Automatic** and **% of max change** rules used single-frame changes. The panel stages **Peak** for a new run.
+Select one cell to compare the two levels, threshold, peak and proposed mark with **Recorded**. Changing the percentage or baseline range updates the preview. Only **Run** replaces marks. Older sessions keep their original settings and manual marks. For the older **Automatic** and **% of max change** rules, the panel stages **Peak** for a new run.
 
-If a baseline is missing, timestamps are invalid or a crossing is unconfirmed, the peak remains visible for review. At one photo per minute the baseline windows are empty. Use **Peak** or review manually. Check images flagged for clipping, sudden brightness reversals or competing changes. **Show advanced** reveals **Ramp**, **Extend start** and **Extend end**.
+At a gap, cycle boundary or end of the series, Icescopy uses the available frames inside each range and flags a partial baseline. If either side has no frames or the crossing is unconfirmed, only the peak remains visible for review. Check images flagged for clipping, sudden brightness reversals or competing changes. **Show advanced** reveals **Ramp**, **Extend start** and **Extend end**.
 
 | Control | Bundled default | Allowed input | Meaning |
 | --- | --- | --- | --- |
 | **Brightness change** | Darker | Darker or Brighter | Choose the direction of the brightness change. |
 | **Total change** | 25% | 1–100% | Visible only with **% of total brightness change**. |
+| **Baseline (frames)** | 15–25 | 1–9,999 frames | Nearest and farthest frame offsets on each side of the peak, inclusive. Visible only with **% of total brightness change**. |
 | **Peak prominence** | 60.0 | 0.1–1,000,000.0 | Minimum height of an accepted peak or dip relative to its surroundings in the processed signal. |
 | **Peak width** | 5.0 | 0.1–100,000.0 frames | Minimum width of the processed peak or dip, measured at half its prominence. Fractional widths are allowed. |
 | **Half window** | 10 | 0–100,000 frames | Number of frames on each side of the change. **Whole series** (0) uses the full processed stretch, including endpoint extension. |

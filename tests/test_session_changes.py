@@ -317,7 +317,7 @@ class SessionChangesTests(unittest.TestCase):
         paths = []
         levels = [200] * 18 + [196, 190, 184, 175, 160, 144, 126, 110] + [100] * 24
         for i, level in enumerate(levels):
-            path = self.root / f"2026-12-03_12-{2*i//60:02d}-{2*i%60:02d}.png"
+            path = self.root / f"Image_{i:03d}.png"
             image = QImage(80, 60, QImage.Format_RGB32)
             image.fill(QColor(level, level, level))
             self.assertTrue(image.save(str(path)))
@@ -343,6 +343,9 @@ class SessionChangesTests(unittest.TestCase):
         self.assertIn("Filtered peak", preview.proposed_key.toolTip())
         panel.set_onset_mode("total")
         self.assertEqual(preview.events, [21])
+        panel.baseline_start_field.setValue(5)
+        panel.baseline_end_field.setValue(8)
+        self.assertEqual(preview.events, [21])
         self.assertEqual(len(preview.plot.brightness_guides), 4)
         panel.onset_percent_field.setValue(75)
         self.assertEqual(preview.events, [25])
@@ -355,6 +358,7 @@ class SessionChangesTests(unittest.TestCase):
         event, = w.analysis_finder["brightness"][str(first)]
         self.assertEqual((event["peak"], event["frame"], event["previous"]), (23, 21, 20))
         self.assertEqual(event["frame_photo"]["image_name"], paths[21].split(os.sep)[-1])
+        self.assertIsNone(event["frame_photo"]["time_s"])
         destination = self.save()
         self.assertTrue(w.open_session_file_path(destination))
         self.assertEqual(w.analysis_finder["brightness"][str(first)], [event])
@@ -364,6 +368,7 @@ class SessionChangesTests(unittest.TestCase):
         w.reselect_cell_ids([first])
         self.assertEqual(panel.onset_mode_field.currentData(), "total")
         self.assertEqual(panel.onset_percent_field.value(), 25)
+        self.assertEqual((panel.baseline_start_field.value(), panel.baseline_end_field.value()), (5, 8))
         self.assertEqual(preview.events, [21])
 
     def test_opening_legacy_timing_keeps_settings_and_reviewed_marks(self):
@@ -375,10 +380,12 @@ class SessionChangesTests(unittest.TestCase):
         w.freeze_results_headers = ["cell", "image_index", "image_name"]
         w.freeze_results_rows = [[f"cell_{cell}", "1", w.imageNames[1]]]
         w.update_results_tables()
-        for mode in ("auto", "relative", "off", None):
+        for mode in ("auto", "relative", "off", "total", None):
             params = {"onset_mode": mode} if mode else {}
             if mode == "relative":
                 params["onset_percent"] = 80
+            if mode == "total":
+                params["onset_percent"] = 25
             saved = {"method": "grayscale", "parameters": params}
             w.analysis_finder = copy.deepcopy(saved)
             path = self.save(f"{mode}.icescopy")
@@ -412,7 +419,7 @@ class SessionChangesTests(unittest.TestCase):
         self.assertEqual(event["frame_photo"]["temperature_C"], "-6.2")
         self.assertEqual(event["frame_photo"]["timestamp"], "2026-12-21T12:00:04")
 
-    def test_unresolved_percentage_keeps_reviewed_marks_and_shows_peak(self):
+    def test_minute_cadence_and_unresolved_baseline_keep_reviewed_marks_until_run(self):
         w = self.window
         paths = []
         for j in range(40):
@@ -436,14 +443,26 @@ class SessionChangesTests(unittest.TestCase):
         previous = copy.deepcopy(w.freeze_results_rows)
         self.assertEqual(previous[0][1], "19")
         panel.set_onset_mode("total")
+        self.assertEqual(panel.finder_preview.events, [20])
+        self.assertIn("Partial baseline", panel.finder_preview.brightness_readout.text())
+        panel.baseline_start_field.setValue(21)
         self.assertEqual(panel.finder_preview.events, [])
         self.assertIn("Peak 20", panel.finder_preview.brightness_readout.text())
-        self.assertIn("25–45", panel.finder_preview.brightness_readout.text())
+        self.assertIn("21–25", panel.finder_preview.brightness_readout.text())
         panel.selected_button.click()
         self.assertTrue(w.worker.wait(5000))
         self.app.processEvents()
         self.assertEqual(w.freeze_results_rows, previous)
         self.assertEqual(w.analysis_finder["parameters"]["onset_mode"], "off")
+        panel.baseline_start_field.setValue(5)
+        panel.baseline_end_field.setValue(8)
+        self.assertEqual(panel.finder_preview.events, [20])
+        self.assertEqual(w.freeze_results_rows, previous)
+        panel.selected_button.click()
+        self.assertTrue(w.worker.wait(5000))
+        self.app.processEvents()
+        self.assertEqual(w.freeze_results_rows[0][1], "20")
+        self.assertEqual(w.analysis_finder["brightness"][str(cell)][0]["frame_photo"]["time_s"], 1200.)
 
     def test_full_run_supplies_previews_until_circle_geometry_changes(self):
         w = self.window

@@ -47,6 +47,8 @@ from icescopy_frame_source import (
     normalize_video_grayscale_mode,
 )
 from icescopy_freezfinder import (
+    DEFAULT_BASELINE_START_FRAMES,
+    DEFAULT_BASELINE_END_FRAMES,
     DEFAULT_CONVOLUTION_HALF_WINDOW_POINTS,
     DEFAULT_CONVOLUTION_RAMP_POINTS,
     DEFAULT_FREEZE_FINDER_PROMINENCE,
@@ -407,6 +409,8 @@ class Image_analysis_thread(QThread):
         onset_percent=DEFAULT_ONSET_PERCENT,
         acquisition_times=None,
         cycle_ids=None,
+        baseline_start_frames=DEFAULT_BASELINE_START_FRAMES,
+        baseline_end_frames=DEFAULT_BASELINE_END_FRAMES,
     ):
         super().__init__()
         self.filePath   = filePath
@@ -432,6 +436,8 @@ class Image_analysis_thread(QThread):
         self.freeze_finder_detect_brightening = bool(freeze_finder_detect_brightening)
         self.onset_mode = onset_mode
         self.onset_percent = onset_percent
+        self.baseline_start_frames = baseline_start_frames
+        self.baseline_end_frames = baseline_end_frames
         self.acquisition_times = acquisition_times
         self.cycle_ids = cycle_ids
         self.brightness_events = {}
@@ -518,6 +524,9 @@ class Image_analysis_thread(QThread):
         if optical is None and self.onset_mode in ("relative", "total"):
             self.analysis_finder["parameters"]["onset_percent"] = self.onset_percent
         if optical is None and self.onset_mode == "total":
+            self.analysis_finder["parameters"].update(
+                baseline_start_frames=self.baseline_start_frames, baseline_end_frames=self.baseline_end_frames,
+            )
             self.analysis_finder["brightness"] = self.brightness_events
         scores = []
         starts = {start for start, _ in analysis_frame_ranges}
@@ -1138,6 +1147,8 @@ class PreferencesDialog(QDialog, FinderFields):
             self.brightness_change,
             self.onset_mode_field,
             self.onset_percent_field,
+            self.baseline_start_field,
+            self.baseline_end_field,
             self.video_grayscale_mode_field,
             self.temperature_cycle_warmup_hysteresis_c_field,
             self.temperature_import_stop_at_last_image_field,
@@ -2135,6 +2146,8 @@ class PreferencesDialog(QDialog, FinderFields):
         SubElement(root, "FreezeFinderDetectBrightening").text = "true" if self.brightness_change.currentData() else "false"
         SubElement(root, "FreezeFinderOnsetMode").text = self.onset_mode_field.currentData()
         SubElement(root, "FreezeFinderOnsetPercent").text = str(self.onset_percent_field.value())
+        SubElement(root, "FreezeFinderBaselineStartFrames").text = str(self.baseline_start_field.value())
+        SubElement(root, "FreezeFinderBaselineEndFrames").text = str(self.baseline_end_field.value())
         SubElement(root, "VideoGrayscaleMode").text = normalize_video_grayscale_mode(
             self.video_grayscale_mode_field.currentData()
         )

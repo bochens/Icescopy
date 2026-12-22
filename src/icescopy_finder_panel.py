@@ -94,6 +94,12 @@ class FinderFields:
         self.set_onset_mode(self.pref_value("FreezeFinderOnsetMode"))
         self.onset_percent_field = self.make_spinbox(1, 100, self.pref_value("FreezeFinderOnsetPercent"))
         self.onset_percent_field.setSuffix("%")
+        self.baseline_start_field = self.make_spinbox(1, 9999, self.pref_value("FreezeFinderBaselineStartFrames"))
+        self.baseline_end_field = self.make_spinbox(1, 9999, self.pref_value("FreezeFinderBaselineEndFrames"))
+        self.baseline_start_field.valueChanged.connect(
+            lambda value: self.baseline_end_field.setValue(max(value, self.baseline_end_field.value())))
+        self.baseline_end_field.valueChanged.connect(
+            lambda value: self.baseline_start_field.setValue(min(value, self.baseline_start_field.value())))
 
     def set_onset_mode(self, mode):
         # Older rules remain in the recorded run. Stage Peak for the next run.
@@ -135,6 +141,8 @@ class FinderFields:
                 ("ConvolutionHalfWindowPoints", self.convolution_half_window_points_field),
                 ("ConvolutionRampPoints", self.convolution_ramp_points_field),
                 ("FreezeFinderOnsetPercent", self.onset_percent_field),
+                ("FreezeFinderBaselineStartFrames", self.baseline_start_field),
+                ("FreezeFinderBaselineEndFrames", self.baseline_end_field),
             ):
                 field.setValue(self.reset_values[key])
             self.brightness_change.setCurrentIndex(int(self.reset_values["FreezeFinderDetectBrightening"]))
@@ -200,6 +208,20 @@ class FinderFields:
                       self.freeze_finder_tail_extend_points_field):
             field.setSuffix(" frames")
         self.convolution_half_window_points_field.setSpecialValueText("Whole series")
+        baseline = QWidget()
+        baseline.setFocusProxy(self.baseline_start_field)
+        span = QHBoxLayout(baseline)
+        span.setContentsMargins(0, 0, 0, 0)
+        span.setSpacing(4)
+        for field, name in ((self.baseline_start_field, "Nearest baseline frame"),
+                            (self.baseline_end_field, "Farthest baseline frame")):
+            if span.count():
+                span.addWidget(QLabel("–"))
+            field.setAccessibleName(name)
+            field.setAlignment(Qt.AlignRight)
+            field.setKeyboardTracking(False)
+            field.setAttribute(Qt.WA_LayoutUsesWidgetRect)
+            span.addWidget(field, 1)
         main = [
             ("Brightness change", self.brightness_change,
              "Choose the brightness change you see when a droplet freezes."),
@@ -212,8 +234,11 @@ class FinderFields:
             ("Timing", self.onset_mode_field,
              "Mark the filtered peak or the first confirmed crossing of a brightness level."),
             ("Total change", self.onset_percent_field,
-             "Use the median brightness 25–45 seconds before and after the peak. "
+             "Fraction of the change between the two median brightness levels. "
              "The next image must confirm the crossing."),
+            ("Baseline (frames)", baseline,
+             "Use frames this far before and after the peak for the two medians. "
+             "The outer frame also limits the search for the crossing."),
         ]
         advanced = [
             ("Ramp", self.convolution_ramp_points_field,
@@ -225,8 +250,10 @@ class FinderFields:
         ]
         group = self.build_finder_controls(main + advanced)
         grid = group.layout()
-        row = grid.getItemPosition(grid.indexOf(self.onset_percent_field))[0]
-        self.onset_percent_row = [grid.itemAtPosition(row, col).widget() for col in range(grid.columnCount())]
+        self.total_controls = []
+        for field in (self.onset_percent_field, baseline):
+            row = grid.getItemPosition(grid.indexOf(field))[0]
+            self.total_controls.extend(grid.itemAtPosition(row, col).widget() for col in range(grid.columnCount()))
         self.onset_mode_field.currentIndexChanged.connect(self.update_onset_controls)
         self.update_onset_controls()
         if not self.compact:
@@ -242,7 +269,7 @@ class FinderFields:
 
     def update_onset_controls(self):
         show_percent = self.onset_mode_field.currentData() == "total"
-        for widget in self.onset_percent_row:
+        for widget in self.total_controls:
             widget.setVisible(show_percent)
 
     def toggle_advanced(self):
@@ -400,7 +427,7 @@ class FreezeFindingPanel(QWidget, FinderFields):
         stacked, split = self.arrangement
         advanced = not self.grayscale_group.isHidden() and not self.advanced_rows[0].isHidden()
         show_percent = not self.grayscale_group.isHidden() and not self.onset_percent_field.isHidden()
-        min_height = 352 if show_percent else 324
+        min_height = 380 if show_percent else 324
         self.method_hint.setVisible(split or (not stacked and self.height() >= min_height and not advanced))
 
     def arrange(self, width):
@@ -481,6 +508,8 @@ class FreezeFindingPanel(QWidget, FinderFields):
             "convolution_half_window_points": self.convolution_half_window_points_field,
             "convolution_ramp_points": self.convolution_ramp_points_field,
             "onset_percent": self.onset_percent_field,
+            "baseline_start_frames": self.baseline_start_field,
+            "baseline_end_frames": self.baseline_end_field,
         }
 
     def grayscale_parameters(self):
