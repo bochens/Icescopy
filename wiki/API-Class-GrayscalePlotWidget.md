@@ -31,7 +31,7 @@ def set_current_image_index(self, current_image_index, current_image_name=None, 
 
 ### `set_proposed_marks`
 
-[Source](../src/icescopy_plot.py#L939)
+[Source](../src/icescopy_plot.py#L955)
 
 ```python
 def set_proposed_marks(self, proposals, color):
@@ -39,7 +39,7 @@ def set_proposed_marks(self, proposals, color):
 
 ### `update_freeze_rows`
 
-[Source](../src/icescopy_plot.py#L915)
+[Source](../src/icescopy_plot.py#L916)
 
 ```python
 def update_freeze_rows(self, freeze_rows):
@@ -55,7 +55,7 @@ def invalidate_render_cache(self):
 
 ### `refresh_plot`
 
-[Source](../src/icescopy_plot.py#L957)
+[Source](../src/icescopy_plot.py#L973)
 
 ```python
 def refresh_plot(self, *, preserve_x=False):

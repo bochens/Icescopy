@@ -25,12 +25,82 @@ class FreezeFinderPaddingTests(unittest.TestCase):
             def marks(**options):
                 return compute_freeze_event_indexes(signal, detect_brightening=brightening, **options).tolist()
 
-            self.assertEqual(marks(), [22])
+            self.assertEqual(marks(), [23])
             self.assertEqual(marks(onset_mode="auto", onset_percent=1), [22])
             self.assertEqual(marks(onset_mode="off"), [23])
             # The largest change is 18. A change of exactly 9 qualifies at 50%.
             for percent, frame in ((1, 18), (50, 21), (51, 22), (100, 24)):
                 self.assertEqual(marks(onset_mode="relative", onset_percent=percent), [frame])
+            for percent, frame in ((25, 21), (50, 23), (75, 25)):
+                self.assertEqual(marks(onset_mode="total", onset_percent=percent,
+                                       image_datetime_array=np.arange(len(raw))*2), [frame])
+
+    def test_total_brightness_uses_time_and_first_confirmed_crossing_in_both_directions(self):
+        stamps = np.arange(61, dtype=float)*2
+        stamps[29:32] = [57, 60, 61]
+        raw = np.r_[np.full(28, 180.), 169, 180, 170, 166, np.full(29, 140.)]
+        for bright in (False, True):
+            details = {}
+            frames = list(range(300, 361))
+            names = [f"Image_{i}.png" for i in frames]
+            rows, _ = compute_freeze_result_rows(
+                names, stamps, 320-raw if bright else raw, detect_brightening=bright,
+                onset_mode="total", frame_indexes=frames, brightness_events=details,
+            )
+            self.assertEqual(rows, [["cell_0", "330", "Image_330.png"]])
+            event, = details["0"]
+            self.assertEqual(event["threshold"], 150 if bright else 170)
+            self.assertEqual(event["previous"], 329)
+            self.assertEqual(event["frame"], 330)
+
+    def test_total_brightness_keeps_unresolved_peaks_out_of_marks(self):
+        raw = np.repeat([180., 140.], 30)
+        times = np.arange(len(raw))*2.
+        for invalid in (None, times*30, np.where(times == 58, np.nan, times),
+                        np.where(times == 60, 58, times)):
+            details = []
+            marks = compute_freeze_event_indexes(raw, onset_mode="total", image_datetime_array=invalid,
+                                                 brightness_events=details)
+            self.assertEqual(marks.tolist(), [])
+            self.assertEqual(details[0]["peak"], 30)
+            self.assertTrue(details[0]["review"])
+        for args in (dict(cycle_ids=times >= 60), dict(frame_indexes=times//2 + (times >= 60))):
+            self.assertEqual(compute_freeze_event_indexes(
+                raw, onset_mode="total", image_datetime_array=times, **args).tolist(), [])
+
+    def test_total_brightness_respects_finite_runs_and_original_ids(self):
+        raw = np.r_[np.full(15, 100.), np.nan, np.repeat([180., 140.], 30)]
+        times = np.arange(len(raw))*2.
+        times[:16] = np.nan
+        events = []
+        result = compute_freeze_event_indexes(raw, onset_mode="total", image_datetime_array=times,
+                                              frame_indexes=np.arange(len(raw))+100, brightness_events=events)
+        self.assertEqual(result.tolist(), [46])
+        self.assertEqual(events[0]["previous"], 145)
+        self.assertEqual(events[0]["frame"], 146)
+
+    def test_minute_cadence_flags_exposure_faults_without_a_crossing(self):
+        raw = np.full(100, 174.)
+        raw[35:37] = [194, 229]
+        raw[70] = 0
+        events = []
+        result = compute_freeze_event_indexes(
+            raw, width=5, prominence=45, convolution_ramp_points=6,
+            image_datetime_array=np.arange(len(raw))*60, onset_mode="total", brightness_events=events,
+        )
+        self.assertEqual(result.tolist(), [])
+        self.assertGreaterEqual(len(events), 2)
+        self.assertTrue(all("Possible exposure jump" in e["review"] for e in events))
+        self.assertTrue(any("Clipped brightness" in e["review"] for e in events))
+
+    def test_two_clusters_of_crossings_report_the_first_and_flag_review(self):
+        raw = np.repeat([180., 140.], 60)
+        raw[51:53] = 168
+        events = []
+        calls = compute_freeze_event_indexes(raw, image_datetime_array=np.arange(len(raw)),
+                                             onset_mode="total", brightness_events=events)
+        self.assertEqual(calls.tolist(), [51])
+        self.assertIn("Multiple crossings", events[0]["review"])
 
     def test_peak_rounding_and_relative_onsets_keep_frame_numbers_across_gaps(self):
         raw = np.r_[np.full(18, 200.), 196, 190, 184, 175, 160, 144, 126, 110, np.full(24, 100.)]

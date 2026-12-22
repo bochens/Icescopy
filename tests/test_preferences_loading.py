@@ -49,8 +49,8 @@ class PreferenceLoadingTests(unittest.TestCase):
 
     def test_missing_freeze_preferences_use_bundled_values(self):
         result = self.load('<FreezeFinderWidth>12</FreezeFinderWidth>')
-        self.assertEqual(result["FreezeFinderOnsetMode"], "auto")
-        self.assertEqual(result["FreezeFinderOnsetPercent"], 50)
+        self.assertEqual(result["FreezeFinderOnsetMode"], "off")
+        self.assertEqual(result["FreezeFinderOnsetPercent"], 25)
         self.assertEqual(result['FreezeFinderHeadExtendPoints'], 20)
         self.assertEqual(result['FreezeFinderWidth'], 12)
         self.assertEqual(self.load('<FreezeFinderHeadExtendPoints>0</FreezeFinderHeadExtendPoints>')
@@ -59,9 +59,15 @@ class PreferenceLoadingTests(unittest.TestCase):
     def test_invalid_onset_settings_fall_back_with_warnings(self):
         result = self.load("<FreezeFinderOnsetMode>unknown</FreezeFinderOnsetMode>"
                            "<FreezeFinderOnsetPercent>0</FreezeFinderOnsetPercent>")
-        self.assertEqual(result["FreezeFinderOnsetMode"], "auto")
-        self.assertEqual(result["FreezeFinderOnsetPercent"], 50)
+        self.assertEqual(result["FreezeFinderOnsetMode"], "off")
+        self.assertEqual(result["FreezeFinderOnsetPercent"], 25)
         self.assertEqual(len(result["_load_warnings"]), 2)
+
+    def test_legacy_relative_preferences_do_not_set_total_percentage(self):
+        result = self.load("<FreezeFinderOnsetMode>relative</FreezeFinderOnsetMode>"
+                           "<FreezeFinderOnsetPercent>75</FreezeFinderOnsetPercent>")
+        self.assertEqual(result["FreezeFinderOnsetMode"], "off")
+        self.assertEqual(result["FreezeFinderOnsetPercent"], 25)
 
     def test_invalid_number_does_not_discard_other_settings(self):
         result = self.load(

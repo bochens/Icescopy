@@ -305,7 +305,7 @@
           "methods": ["set_method"]
         },
         "FinderFields": {
-          "summary": "Builds the shared method and onset refinement fields.",
+          "summary": "Builds the shared detection method and timing controls.",
           "methods": ["create_finder_fields", "update_method_visibility"]
         },
         "FreezeFindingPanel": {
@@ -480,6 +480,8 @@
           "details": "The class is used as a mixin: its methods run on `IceScopy` and expect its records, preferences, and frame helpers. Import builders also retain their actual frame-to-cycle assignments for event review when a reset temperature is configured. `freeze_review_cycle_ids()` returns verified zero-based assignments in frame order, separately from counts. These assignments can survive event corrections; reimport temperature data when recomputed counts are needed.",
           "methods": [
             "freeze_review_cycle_ids",
+            "brightness_timing",
+            "record_brightness_observations",
             "build_freeze_count_timeseries_sample_groups",
             "build_standard_freeze_count_timeseries_results",
             "build_csu_freeze_count_timeseries_results",
@@ -504,11 +506,12 @@
       "classes": {}
     },
     "icescopy_freezfinder": {
-      "summary": "Mean grayscale convolution, peak detection and optional onset refinement.",
-      "details": "Detection filters a grayscale series and searches for peaks or dips that meet the width and prominence criteria. Refinement can use the first large step, a percentage of the largest step, or the peak position itself. Finite runs are processed separately so missing values do not bridge unmeasured gaps. The main application uses these functions through the analysis worker. `compute_freeze_result_rows()` returns event rows and per-cell event-index arrays. Its legacy temperature/correction arguments are not used by the current detection implementation; temperature matching occurs later in the import workflow.",
+      "summary": "Mean grayscale convolution, peak timing and confirmed brightness crossings.",
+      "details": "Preview and Run share `compute_freeze_event_indexes()`. The `off` mode marks the filtered peak. The `total` mode uses acquisition times and the liquid and frozen medians around the peak. It returns local positions and optionally collects peak and crossing details with original frame indexes. Missing measurements, discontinuous frame indexes and cooling cycles separate the search windows. Legacy `auto` and `relative` rules retain their original meanings. `compute_freeze_result_rows()` maps each mark back to the original image for export.",
       "functions": [
         "compute_freeze_result_rows",
         "compute_freeze_event_indexes",
+        "acquisition_seconds",
         "contiguous_finite_runs",
         "build_convolution_kernel",
         "compute_convolution_timeseries",

@@ -13,7 +13,7 @@ Declarations include `self` or `cls` as written in the source. Qt event handlers
 
 ### `refresh_cells`
 
-[Source](../src/icescopy_finder_preview.py#L298)
+[Source](../src/icescopy_finder_preview.py#L303)
 
 ```python
 def refresh_cells(self, window):
@@ -21,7 +21,7 @@ def refresh_cells(self, window):
 
 ### `show_signal`
 
-[Source](../src/icescopy_finder_preview.py#L458)
+[Source](../src/icescopy_finder_preview.py#L472)
 
 ```python
 def show_signal(self, window, *, optical, grayscale, mixed):
@@ -29,7 +29,7 @@ def show_signal(self, window, *, optical, grayscale, mixed):
 
 ### `request_frame`
 
-[Source](../src/icescopy_finder_preview.py#L328)
+[Source](../src/icescopy_finder_preview.py#L336)
 
 ```python
 def request_frame(self, index):
@@ -37,7 +37,7 @@ def request_frame(self, index):
 
 ### `update_strip`
 
-[Source](../src/icescopy_finder_preview.py#L273)
+[Source](../src/icescopy_finder_preview.py#L278)
 
 ```python
 def update_strip(self):

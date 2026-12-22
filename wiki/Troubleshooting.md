@@ -87,7 +87,7 @@ Use separate session filenames if comparing automatic and manually reviewed resu
 4. Open **Analysis → Freeze Finding** and compare brightness with the dashed detection signal.
 5. Adjust one setting and preview a clear event and a suspected false event. Use **Run on selected** to apply the change to those cells.
 
-For **Mean grayscale convolution**, check [peak width, prominence and onset refinement](Analysis-and-Results.md#mean-grayscale-convolution). For **Frame differencing (spatial SD)**, check the [reference frames, threshold and persistence](Analysis-and-Results.md#troubleshoot-frame-differencing).
+For **Mean grayscale convolution**, check [peak width, prominence and timing](Analysis-and-Results.md#mean-grayscale-convolution). For **Frame differencing (spatial SD)**, check the [reference frames, threshold and persistence](Analysis-and-Results.md#troubleshoot-frame-differencing).
 
 ## Cells drift away from droplets
 

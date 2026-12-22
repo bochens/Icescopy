@@ -19,7 +19,7 @@ The `IceScopy` window connects frame sources, cell records, graphics, result tab
 
 ### `main`
 
-[Source](../src/Icescopy.py#L11499)
+[Source](../src/Icescopy.py#L11514)
 
 ```python
 def main(argv=None):

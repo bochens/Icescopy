@@ -15,7 +15,7 @@ from icescopy_stylesheet import IS_WINDOWS
 
 
 METHOD_HINTS = {
-    "grayscale": "Find a step in mean brightness by convolving the signal with a step filter.",
+    "grayscale": "Find a step in mean brightness. Mark the peak or a percentage of the total change.",
     "optical": "Measure the spatial standard deviation (SD) of each frame minus the preceding average.",
 }
 
@@ -96,7 +96,8 @@ class FinderFields:
         self.onset_percent_field.setSuffix("%")
 
     def set_onset_mode(self, mode):
-        self.onset_mode_field.setCurrentIndex(self.onset_mode_field.findData(mode))
+        # Older rules remain in the recorded run. Stage Peak for the next run.
+        self.onset_mode_field.setCurrentIndex(self.onset_mode_field.findData(mode if mode in ONSET_MODES else "off"))
 
     def update_method_visibility(self):
         optical = self.freeze_method_field.currentData() == "optical"
@@ -154,7 +155,17 @@ class FinderFields:
             field.setAccessibleName(name)
             field.setToolTip(hint)
             label.setToolTip(hint)
-            if self.compact:
+            if field is self.onset_mode_field:
+                # Match the method menu width so the full timing choice fits.
+                timing = QHBoxLayout()
+                timing.setSpacing(8 - self.popup_inset if self.compact else 14)
+                timing.addWidget(label)
+                timing.addWidget(field, 1)
+                if self.compact:
+                    field.setAttribute(Qt.WA_LayoutUsesWidgetRect)
+                    field.setMinimumHeight(24)
+                grid.addLayout(timing, i, 0, 1, 2)
+            elif self.compact:
                 # Account for the native bezel once, without Qt also subtracting
                 # its focus margins from the shared column.
                 field.setAttribute(Qt.WA_LayoutUsesWidgetRect)
@@ -168,8 +179,9 @@ class FinderFields:
                 field.setFixedWidth(155)
             if isinstance(field, (QDoubleSpinBox, QSpinBox)):
                 field.setAlignment(Qt.AlignRight)
-            grid.addWidget(label, i, 0)
-            grid.addWidget(field, i, 1, Qt.AlignHCenter)
+            if field is not self.onset_mode_field:
+                grid.addWidget(label, i, 0)
+                grid.addWidget(field, i, 1, Qt.AlignHCenter)
             if self.compact:
                 continue
             text = QLabel(hint)
@@ -197,12 +209,11 @@ class FinderFields:
              "Minimum rise of the filtered peak above its surroundings, in step filter units."),
             ("Half window", self.convolution_half_window_points_field,
              "Frames on each side of the change. Zero uses the whole series."),
-            ("Onset refinement", self.onset_mode_field,
-             "Automatic separates small and large changes and marks the first large one. "
-             "Choose a percentage to set the minimum change. Off uses the filtered peak, rounding half frames up."),
-            ("Minimum change", self.onset_percent_field,
-             "Mark the first change reaching this percentage of the largest frame-to-frame change "
-             "in the chosen direction near each peak. Lower values can mark earlier frames."),
+            ("Timing", self.onset_mode_field,
+             "Mark the filtered peak or the first confirmed crossing of a brightness level."),
+            ("Total change", self.onset_percent_field,
+             "Use the median brightness 25–45 seconds before and after the peak. "
+             "The next image must confirm the crossing."),
         ]
         advanced = [
             ("Ramp", self.convolution_ramp_points_field,
@@ -230,7 +241,7 @@ class FinderFields:
         return group
 
     def update_onset_controls(self):
-        show_percent = self.onset_mode_field.currentData() == "relative"
+        show_percent = self.onset_mode_field.currentData() == "total"
         for widget in self.onset_percent_row:
             widget.setVisible(show_percent)
 
@@ -452,6 +463,8 @@ class FreezeFindingPanel(QWidget, FinderFields):
                     self.optical_fields[key].setValue(params[name])
         else:
             for name, field in self.grayscale_fields().items():
+                if name == "onset_percent" and params.get("onset_mode") != "total":
+                    continue
                 if name in params:
                     field.setValue(params[name])
             if "detect_brightening" in params:

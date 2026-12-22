@@ -21,7 +21,7 @@ def finder_for_cells(finder, cell_ids):
     """Return the shared settings, or flag a selection with different detectors."""
     finder = finder or {}
     if "by_cell" not in finder:
-        return _recorded_settings(finder)
+        return _recorded_settings({k: v for k, v in finder.items() if k != "brightness"})
     runs = [_recorded_settings(finder["by_cell"].get(str(cell_id), {})) for cell_id in cell_ids]
     if runs and all(run == runs[0] for run in runs):
         return runs[0]
@@ -81,9 +81,13 @@ def merge_selected_results(worker, previous):
     worker.freeze_result_rows = combined
     saved = previous["analysis_finder"]
     runs = {key: finder_for_cells(saved, [key]) for key in ids - targets}
+    brightness = {k: v for k, v in (saved or {}).get("brightness", {}).items() if k in ids - targets}
+    brightness.update(worker.analysis_finder.pop("brightness", {}))
     if any(run != worker.analysis_finder for run in runs.values()):
         runs.update(dict.fromkeys(targets, worker.analysis_finder))
         worker.analysis_finder = {"method": "mixed", "by_cell": runs}
+    if brightness:
+        worker.analysis_finder["brightness"] = brightness
 
 
 @dataclass
@@ -335,11 +339,11 @@ class CellStateManager:
         old_label = f"cell_{old_cell_id}"
         new_label = f"cell_{new_cell_id}"
         finder = getattr(self.main_window, "analysis_finder", None) or {}
-        if "by_cell" in finder:
-            runs = dict(finder["by_cell"])
-            if str(old_cell_id) in runs:
+        for field in ("by_cell", "brightness"):
+            if str(old_cell_id) in finder.get(field, {}):
+                runs = dict(finder[field])
                 runs[str(new_cell_id)] = runs.pop(str(old_cell_id))
-                self.main_window.analysis_finder = {**finder, "by_cell": runs}
+                finder = self.main_window.analysis_finder = {**finder, field: runs}
         updated_freeze_rows = []
         for row in self.main_window.freeze_results_rows:
             copied_row = list(row)
@@ -466,6 +470,9 @@ class CellStateManager:
 
         if changed:
             finder = getattr(self.main_window, "analysis_finder", None) or {}
+            if "brightness" in finder:
+                details = {k: v for k, v in finder["brightness"].items() if int(k) not in deleted_set}
+                finder = self.main_window.analysis_finder = {**finder, "brightness": details}
             if "by_cell" in finder:
                 runs = {key: run for key, run in finder["by_cell"].items() if int(key) not in deleted_set}
                 self.main_window.analysis_finder = {**finder, "by_cell": runs} if runs else None

@@ -12,9 +12,8 @@ FINDER_METHODS = {
     "optical": "Frame differencing (spatial SD)",
 }
 ONSET_MODES = {
-    "auto": "Automatic",
-    "relative": "% of max change",
-    "off": "Off (peak)",
+    "off": "Peak",
+    "total": "% of total brightness change",
 }
 
 VISUAL_COLOR_KEYS = (
@@ -104,8 +103,11 @@ def read_preference_values(path):
     if mode is not None:
         if mode in ONSET_MODES:
             preferences["FreezeFinderOnsetMode"] = mode
-        else:
-            warnings.append(f"Unknown onset refinement mode {mode!r}. Using automatic refinement.")
+        elif mode not in ("auto", "relative"):
+            warnings.append(f"Unknown timing choice {mode!r}. Using Peak.")
+    # Only a stored total-change rule supplies a total-change percentage.
+    if mode != "total" and "FreezeFinderOnsetPercent" in preferences:
+        preferences["FreezeFinderOnsetPercent"] = 25
 
     text_fields = (
         "InptkExecutablePath",

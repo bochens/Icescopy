@@ -66,7 +66,7 @@ Open **Analysis → Freeze Finding…** to choose a method and preview its setti
 
 | Method | What it measures | When to try it |
 | --- | --- | --- |
-| [Mean grayscale convolution](wiki/Analysis-and-Results.md#mean-grayscale-convolution) (default) | A step in the cell’s average brightness. Onset refinement looks for the first substantial change near the filtered peak or dip. | The droplet gets noticeably darker or brighter. |
+| [Mean grayscale convolution](wiki/Analysis-and-Results.md#mean-grayscale-convolution) (default) | A step in the cell’s average brightness. Mark the filtered peak or the first confirmed crossing of a percentage of the total brightness change. | The droplet gets noticeably darker or brighter. |
 | [Frame differencing (spatial SD)](wiki/Analysis-and-Results.md#frame-differencing-spatial-sd) | The spatial standard deviation (SD) of pixel changes relative to preceding frames. | Some parts of the droplet brighten while others darken, leaving only a small change in the average. |
 
 ### 4. Review and refine freezing

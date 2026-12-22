@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
 )
 
 from icescopy_cell import finder_for_cells
-from icescopy_freezfinder import compute_freeze_event_indexes, contiguous_finite_runs
+from icescopy_freezfinder import compute_freeze_event_indexes
 from icescopy_optical_onset import optical_event_indexes
 
 
@@ -199,6 +199,11 @@ class FinderPreview(QWidget):
         self.chart.viewport().installEventFilter(self)
         self.plot.layout().setContentsMargins(0, 0, 0, 0)
         panel_layout.addWidget(self.plot, 1)
+        self.brightness_readout = QLabel()
+        self.brightness_readout.setAlignment(Qt.AlignCenter)
+        self.brightness_readout.setWordWrap(True)
+        self.brightness_readout.hide()
+        panel_layout.addWidget(self.brightness_readout)
         self.strip = QWidget()
         self.strip.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         strip_layout = QHBoxLayout(self.strip)
@@ -314,6 +319,9 @@ class FinderPreview(QWidget):
         self.context = context
         self.active_ids = active
         self.rows = window.grayscale_results_rows
+        timing_rows = getattr(window, "freeze_count_timeseries_rows", None)
+        changed |= getattr(self, "timing_rows", None) is not timing_rows
+        self.timing_rows = timing_rows
         self.columns = set(window.grayscale_results_headers)
         self.run = window.analysis_finder or {}
         self.ranges = ranges
@@ -335,6 +343,12 @@ class FinderPreview(QWidget):
         if not self.selection:
             return
         self.plot.set_current_image_index(index, force=force)
+        if getattr(self, "brightness_events", None):
+            nearest = min(self.brightness_events, key=lambda event: abs(event["peak"] - index))
+            if nearest is not self.shown_peak:
+                self.shown_peak = nearest
+                self.plot.set_brightness_guides(nearest, self.preview_color)
+                self.brightness_readout.setText(self.brightness_lines[nearest["peak"]])
         self.draw_images()
 
     def eventFilter(self, watched, event):
@@ -490,11 +504,20 @@ class FinderPreview(QWidget):
         )
         series = self.plot._selected_series()
         proposals = {}
+        self.brightness_events = []
+        self.shown_peak = None
+        self.brightness_readout.hide()
+        timing = None
         if available and not mixed:
+            if not optical and grayscale["onset_mode"] == "total" and series:
+                timing = window.brightness_timing()
             for cell_id, _, means in series:
                 values = self.plot._scores_for_cell(cell_id) if optical else means
-                proposals[cell_id] = self._events(values, optical, grayscale)
+                proposals[cell_id] = self._events(values, optical, grayscale, timing,
+                                                   self.brightness_events if single else None)
         self.plot.set_proposed_marks(proposals, self.preview_color)
+        if not self.brightness_events:
+            self.plot.set_brightness_guides(None, self.preview_color)
         self.panel.setVisible(bool(series))
         self.empty.setVisible(not series)
         self.go_to_onset.setVisible(single and bool(series))
@@ -542,15 +565,20 @@ class FinderPreview(QWidget):
         detail = ". ".join(label.text() for label in labels if not label.isHidden())
         self.chart.setAccessibleName(f"Mean grayscale by frame. {detail}")
 
-    def _events(self, values, settings=None, parameters=None):
+    def _events(self, values, settings=None, parameters=None, timing=None, details=None):
         events = []
         for start, end in self.ranges:
             if settings:
                 events.extend(start + i for i in optical_event_indexes(values[start:end + 1], settings))
             else:
-                for left, right in contiguous_finite_runs(values[start:end + 1]):
-                    run = values[start + left:start + right]
-                    events.extend(start + left + i for i in compute_freeze_event_indexes(run, **parameters))
+                section = slice(start, end+1)
+                marks = compute_freeze_event_indexes(
+                    values[section], **parameters, frame_indexes=range(start, end+1),
+                    image_datetime_array=timing[0][section] if timing else None,
+                    cycle_ids=timing[1][section] if timing and timing[1] is not None else None,
+                    brightness_events=details,
+                )
+                events.extend(start + int(i) for i in marks)
         return events
 
     def _summarize(self, cell, optical, grayscale, has_proposal):
@@ -565,6 +593,11 @@ class FinderPreview(QWidget):
         self.summary.setText(f"Cell {cell}")
         self.recorded_color = QColor(*self.plot.freeze_line_color).name()
         self.recorded_key.configure(f"Recorded {frames(current)}", self.plot._freeze_pen())
+        saved = finder_for_cells(self.run, [cell]).get("parameters", {})
+        legacy = {"auto": "Automatic", "relative": f"{saved.get('onset_percent', 50)}% of max change"}
+        recorded = legacy.get(saved.get("onset_mode"))
+        self.recorded_key.setToolTip(f"Saved timing was {recorded}. Run uses the timing shown in the panel."
+                                     if recorded else "")
         self.recorded_key.show()
         if not has_proposal:
             return
@@ -583,16 +616,23 @@ class FinderPreview(QWidget):
             last = first + optical.persistence - 1
             span = f"Frames {first}–{last}" if last > first else f"Frame {first}"
             evidence = f"{span} above {optical.threshold:.2f}. {evidence}"
+        elif self.brightness_events:
+            self.brightness_lines = {}
+            for item in self.brightness_events:
+                parts = [f"Peak {item['peak']}"]
+                if "threshold" in item:
+                    parts.extend([f"Liquid {item['liquid']:.1f}",
+                                  f"{grayscale['onset_percent']}% level {item['threshold']:.1f}",
+                                  f"Frozen {item['frozen']:.1f}"])
+                if item["review"]:
+                    parts.append("Review — " + ", ".join(item["review"]))
+                self.brightness_lines[item["peak"]] = "    ·    ".join(parts)
+            lines = list(self.brightness_lines.values())
+            self.brightness_readout.setToolTip("\n".join(lines))
+            self.brightness_readout.show()
+            evidence = "\n".join([*lines, evidence])
         elif events:
-            direction = "increase" if grayscale["detect_brightening"] else "drop"
-            if grayscale["onset_mode"] == "off":
-                rule = "Filtered peak with half frames rounded up."
-            elif grayscale["onset_mode"] == "relative":
-                rule = (f"First {direction} reaching {grayscale['onset_percent']}% of the largest "
-                        f"frame-to-frame {direction} near the peak.")
-            else:
-                rule = f"First frame-to-frame {direction} in the large-change group near the peak."
-            evidence = f"{rule} {evidence}"
+            evidence = f"Filtered peak with half frames rounded up. {evidence}"
         self.proposed_key.setToolTip(evidence)
         self.proposed_key.setAccessibleDescription(evidence)
         self.go_to_onset.setToolTip(evidence)

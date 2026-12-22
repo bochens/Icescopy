@@ -5603,6 +5603,8 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
         self.update_session_actions_state()
         if hasattr(self, "cells_tree_widget"):
             self.updateButtonStates()
+        if getattr(self, "finder_panel", None) is not None and self.finder_panel.isVisible():
+            self.finder_panel.refresh_context()
 
     def relabel_freeze_count_timeseries_header_sample_name(self, header_text, sample_name):
         current_header = str(header_text or "")
@@ -10862,6 +10864,10 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
         else:
             optical = finder.optical_settings() if finder.freeze_method_field.currentData() == "optical" else None
             parameters = finder.grayscale_parameters()
+        mode = parameters.get("onset_mode", self.finder_defaults["FreezeFinderOnsetMode"])
+        times, cycles = None, None
+        if optical is None and mode == "total":
+            times, cycles, _ = self.brightness_timing()
         return Image_analysis_thread(
             None,
             self.imagePaths.copy(),
@@ -10878,8 +10884,10 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
             convolution_half_window_points=parameters.get("convolution_half_window_points", self.convolution_half_window_points),
             convolution_ramp_points=parameters.get("convolution_ramp_points", self.convolution_ramp_points),
             freeze_finder_detect_brightening=parameters.get("detect_brightening", self.freeze_finder_detect_brightening),
-            onset_mode=parameters.get("onset_mode", self.finder_defaults["FreezeFinderOnsetMode"]),
+            onset_mode=mode,
             onset_percent=parameters.get("onset_percent", self.finder_defaults["FreezeFinderOnsetPercent"]),
+            acquisition_times=times,
+            cycle_ids=cycles,
             optical_settings=optical,
             video_grayscale_mode=self.video_grayscale_mode,
             frame_source=self.active_frame_source(),
@@ -11047,7 +11055,9 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
         analysis_error = getattr(worker, "analysis_error", None)
         progress = getattr(self, "selection_progress", None)
         cancelled = progress is not None and progress.wasCanceled()
-        if analysis_error is not None or cancelled:
+        checked = [item for events in getattr(worker, "brightness_events", {}).values() for item in events]
+        unresolved = bool(checked and self.freeze_results_rows) and all(item["frame"] is None for item in checked)
+        if analysis_error is not None or cancelled or unresolved:
             self.pending_analysis_progress_index = None
             start_frame = self.analysis_progress_start_index
             if (
@@ -11059,8 +11069,11 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
             self.analysis_progress_navigation_suppressed = False
             self.analysis_progress_start_index = None
             self.restore_analysis_controls()
-            if cancelled and analysis_error is None:
-                self.log("Selected run cancelled. Freeze marks are unchanged.")
+            if analysis_error is None:
+                if cancelled:
+                    self.log("Selected run cancelled. Freeze marks are unchanged.")
+                else:
+                    self.log("No confirmed brightness crossings. Existing marks kept. " + ", ".join(checked[0]["review"]))
                 worker.deleteLater()
                 self.worker = None
                 return
@@ -11117,6 +11130,8 @@ class IceScopy(QMainWindow, FreezeCountTimeseriesMixin, SampleCatalogPanelMixin)
         if getattr(worker, "preview_batch", None) is not None:
             self.preview_batch = worker.preview_batch
         self.restore_analysis_controls()
+        if getattr(worker, "brightness_events", None):
+            self.record_brightness_observations(worker.brightness_events)
         self.analysis_finder = getattr(worker, "analysis_finder", None)
         self.grayscale_results_headers = getattr(worker, 'grayscale_result_headers', [])
         self.grayscale_results_rows = getattr(worker, 'grayscale_result_rows', [])

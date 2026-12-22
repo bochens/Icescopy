@@ -13,5 +13,5 @@ The dock and Preferences share the same method names, field ranges and units. Th
 | --- | --- |
 | [`FinderScrollArea`](API-Class-FinderScrollArea.md) | Rearranges the settings and plot as the dock width changes. |
 | [`FinderMethodPicker`](API-Class-FinderMethodPicker.md) | Maps the method menu to the keys used in sessions and preferences. |
-| [`FinderFields`](API-Class-FinderFields.md) | Builds the shared method and onset refinement fields. |
+| [`FinderFields`](API-Class-FinderFields.md) | Builds the shared detection method and timing controls. |
 | [`FreezeFindingPanel`](API-Class-FreezeFindingPanel.md) | Connects the current settings, cell selection, plot and run buttons. |

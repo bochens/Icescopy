@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from collections import Counter
 from datetime import timedelta
 
 import numpy as np
@@ -8,6 +9,7 @@ import numpy as np
 from icescopy_temperature_refresh import make_temperature_refresh_context
 from icescopy_sample_metadata import export_sample_metadata_field_keys
 from icescopy_freeze_cycles import capture_cycle_metadata, cycle_ids_for_window
+from icescopy_freezfinder import acquisition_seconds
 from icescopy_temperature_import import (
     CSU_COUNT_SOURCE_COMBINED,
     CSU_COUNT_SOURCE_IMAGES,
@@ -23,6 +25,7 @@ from icescopy_temperature_import import (
     detect_cycle_start_indexes_from_temperatures as detect_temperature_cycle_start_indexes,
     normalize_sample_name,
     normalize_temperature_reset_threshold as normalize_temperature_reset_threshold_value,
+    parse_generic_image_timestamp,
     parse_tamu_image_timestamp,
     parse_timestamp_text,
     reconcile_counts_by_cycle as reconcile_temperature_counts_by_cycle,
@@ -363,6 +366,67 @@ def apply_count_row_settings(
 
 
 class FreezeCountTimeseriesMixin:
+    def brightness_timing(self):
+        """Match photos once per import. Non-image observations never count as frames."""
+        source = self.active_frame_source()
+        rows = self.freeze_count_timeseries_rows
+        cache = getattr(self, "_brightness_clock", None)
+        metadata = getattr(self, "freeze_review_cycle_metadata", None)
+        if cache and cache[0] is source and cache[1] is rows and cache[2] is metadata:
+            return cache[3]
+        names = [self.frame_name(i) for i in range(self.frame_count())]
+        header = self.freeze_count_timeseries_headers
+        picture = "picture" if "picture" in header else "image_name"
+        cycles = self.freeze_review_cycle_ids() or None
+        matched = []
+        if rows and picture in header and "timestamp" in header:
+            column = header.index(picture)
+            keys = [os.path.basename(name).casefold() for name in names]
+            if picture == "image_name" and keys == [r[column].casefold() for r in rows]:
+                matched = rows
+            else:
+                by_name = {}
+                for row in rows:
+                    key = row[column].casefold()
+                    if key:
+                        by_name[key] = row if key not in by_name else None
+                frequency = Counter(keys)
+                matched = [by_name.get(k) if frequency[k] == 1 else None for k in keys]
+            stamps = [row[header.index("timestamp")] if row else None for row in matched]
+            if cycles is None and "cycle" in header:
+                cycles = [row[header.index("cycle")] if row else None for row in matched]
+        elif self.is_video_source():
+            stamps = [source.frame_time_seconds(i) for i in range(len(names))]
+        else:
+            stamps = [parse_generic_image_timestamp(name) for name in names]
+        result = (acquisition_seconds(stamps), cycles, matched)
+        self._brightness_clock = (source, rows, metadata, result)
+        return result
+
+    def record_brightness_observations(self, events):
+        """Keep the photo pair with the proposal, independently of later manual marks."""
+        times, _, matched = self.brightness_timing()
+        headers = self.freeze_count_timeseries_headers
+        samples = {str(m.get("sample_id")): m.get("sample_name")
+                   for m in self.freeze_count_timeseries_sample_column_metadata()}
+        for cell, details in events.items():
+            record = self.cell_records_by_id.get(int(cell))
+            sample = samples.get(str(record.sample_id)) if record else None
+            corrected = f"{sample} corrected temperature_C"
+            for item in details:
+                if item["review"]:
+                    self.log(f"Review cell {cell}, peak {item['peak']} — " + ", ".join(item["review"]))
+                if item["frame"] is None:
+                    continue
+                for key in ("previous", "frame"):
+                    index = item[key]
+                    photo = {"image_name": self.frame_name(index), "time_s": float(times[index])}
+                    if matched and matched[index]:
+                        row = dict(zip(headers, matched[index]))
+                        photo.update(timestamp=row["timestamp"],
+                                     temperature_C=row.get(corrected) or row.get("temperature_C"))
+                    item[key + "_photo"] = photo
+
     def freeze_review_cycle_ids(self):
         """Imported zero-based cycles in frame order, or empty when unavailable."""
         return cycle_ids_for_window(self)

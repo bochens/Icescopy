@@ -3,7 +3,7 @@
 
 Connects the current settings, cell selection, plot and run buttons.
 
-[Module](API-Module-icescopy-finder-panel.md) | [Source](../src/icescopy_finder_panel.py#L266) | [API index](API-Reference.md)
+[Module](API-Module-icescopy-finder-panel.md) | [Source](../src/icescopy_finder_panel.py#L277) | [API index](API-Reference.md)
 
 **Bases:** `QWidget, FinderFields`.
 
@@ -15,7 +15,7 @@ Declarations include `self` or `cls` as written in the source. Qt event handlers
 
 ### `refresh_context`
 
-[Source](../src/icescopy_finder_panel.py#L479)
+[Source](../src/icescopy_finder_panel.py#L492)
 
 ```python
 def refresh_context(self):
@@ -23,7 +23,7 @@ def refresh_context(self):
 
 ### `prepare_previews`
 
-[Source](../src/icescopy_finder_panel.py#L561)
+[Source](../src/icescopy_finder_panel.py#L574)
 
 ```python
 def prepare_previews(self):
@@ -31,7 +31,7 @@ def prepare_previews(self):
 
 ### `finish_previews`
 
-[Source](../src/icescopy_finder_panel.py#L591)
+[Source](../src/icescopy_finder_panel.py#L604)
 
 ```python
 def finish_previews(self):
@@ -39,7 +39,7 @@ def finish_previews(self):
 
 ### `cancel_previews`
 
-[Source](../src/icescopy_finder_panel.py#L540)
+[Source](../src/icescopy_finder_panel.py#L553)
 
 ```python
 def cancel_previews(self):

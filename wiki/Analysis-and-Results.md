@@ -92,24 +92,25 @@ Choose **Mean grayscale convolution** when the droplet changes brightness as a w
 
 ### Mean grayscale convolution
 
-The filter first finds a peak or dip that passes the width and prominence checks. **Onset refinement** then determines which frame to mark. Adjust refinement when the correct transition is detected but the frame seems early or late.
+The filter first finds a peak or dip that passes the width and prominence checks. **Timing** determines which image to mark.
 
-| Onset refinement | How Icescopy chooses the frame |
+| Timing | How Icescopy chooses the frame |
 | --- | --- |
-| **Automatic** (default) | Groups one-frame changes in the chosen direction into small and large changes, then marks the first large one near the peak. |
-| **% of max change** | Marks the first change reaching **Minimum change** as a percentage of the largest one-frame change in that direction near the peak. For a largest drop of 4 gray levels, 25% accepts a drop of at least 1. |
-| **Off (peak)** | Uses the filtered peak or dip directly. A peak between frames is assigned to the later frame. |
+| **Peak** | Marks the filtered peak or dip. A peak between frames is assigned to the later image. |
+| **% of total brightness change** | Marks the first image that crosses the chosen level and stays across it in the next image. |
 
-![Mean grayscale convolution with Minimum change set to 25 percent. The proposed dot is at 27 and the recorded line at 28.](../resources/readme/2026-12-18-freeze-finding/mean-grayscale.png)
+For the percentage option, import temperatures with image timestamps or use timestamped filenames or video frames. Icescopy takes the median brightness of the selected cell 25–45 seconds before the peak (liquid) and 25–45 seconds after it (frozen). At 25%, a drop from 180 to 140 crosses at 170. A rise from 140 to 180 crosses at 150.
 
-*Cell 36 in the [NC State example](../resources/readme/2026-12-18-freeze-finding/README.md). Automatic refinement recorded 28. At 25%, the smaller first drop at 27 qualifies. The percentage is relative to the largest single-frame drop.*
+Within 45 seconds on either side of the peak, the previous image must be on the liquid side of the level. The crossing and the next image must both reach or pass it. The proposed mark stays on the crossing image. This measures a visible change in the droplet.
 
-Lowering **Minimum change** can pick up an earlier step or a noise fluctuation. Compare the images around both marks. **Show advanced** reveals **Ramp**, **Extend start** and **Extend end**.
+Select one cell to compare the two levels, threshold, peak and proposed mark with **Recorded**. Changing the percentage updates the preview. Only **Run** replaces marks. Older sessions keep their original settings and manual marks. Their **Automatic** and **% of max change** rules used single-frame changes. The panel stages **Peak** for a new run.
+
+If a baseline is missing, timestamps are invalid or a crossing is unconfirmed, the peak remains visible for review. At one photo per minute the baseline windows are empty. Use **Peak** or review manually. Check images flagged for clipping, sudden brightness reversals or competing changes. **Show advanced** reveals **Ramp**, **Extend start** and **Extend end**.
 
 | Control | Bundled default | Allowed input | Meaning |
 | --- | --- | --- | --- |
 | **Brightness change** | Darker | Darker or Brighter | Choose the direction of the brightness change. |
-| **Minimum change** | 50% | 1–100% | Used only with **% of max change**. |
+| **Total change** | 25% | 1–100% | Visible only with **% of total brightness change**. |
 | **Peak prominence** | 60.0 | 0.1–1,000,000.0 | Minimum height of an accepted peak or dip relative to its surroundings in the processed signal. |
 | **Peak width** | 5.0 | 0.1–100,000.0 frames | Minimum width of the processed peak or dip, measured at half its prominence. Fractional widths are allowed. |
 | **Half window** | 10 | 0–100,000 frames | Number of frames on each side of the change. **Whole series** (0) uses the full processed stretch, including endpoint extension. |
@@ -171,7 +172,7 @@ For mean grayscale convolution, use the following checks.
 | A slow transition gives a poor response | Try a longer positive half-window or more ramp points, one at a time. | The response matches the visible change; recheck width and prominence. |
 | Events cluster near a setup, movement, or warming segment | Fix cell placement or use analysis markers to exclude the unwanted segment. | Retained intervals still include the full transitions of interest. |
 | A recorded event near an interval boundary is missed | Retain more neighboring frames if available; inspect front or tail extension. | A real before-and-after change is present; padding alone has not been mistaken for evidence. |
-| Event frame differs from the dashed peak center | Compare **Automatic** with **Off (peak)** and inspect the solid line. | Check which frame best matches the first visible change. |
+| Event frame differs from the dashed peak center | Compare **Peak** with **% of total brightness change** and inspect the solid line. | Check the previous, crossing and confirming images. |
 
 ## Make final manual corrections
 

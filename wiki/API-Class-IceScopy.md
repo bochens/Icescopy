@@ -31,7 +31,7 @@ def set_frame_source(self, frame_source, *, reset_frame_ids=True):
 
 ### `outputData`
 
-[Source](../src/Icescopy.py#L10889)
+[Source](../src/Icescopy.py#L10897)
 
 ```python
 def outputData(self, *, selected_only=False):
@@ -39,7 +39,7 @@ def outputData(self, *, selected_only=False):
 
 ### `out_put_interpolation`
 
-[Source](../src/Icescopy.py#L10986)
+[Source](../src/Icescopy.py#L10994)
 
 ```python
 def out_put_interpolation(self, analysis_frame_ranges=None, targets=None):
@@ -47,7 +47,7 @@ def out_put_interpolation(self, analysis_frame_ranges=None, targets=None):
 
 ### `onThreadFinished`
 
-[Source](../src/Icescopy.py#L11034)
+[Source](../src/Icescopy.py#L11042)
 
 ```python
 def onThreadFinished(self):
@@ -71,7 +71,7 @@ def apply_image_edit_state(self, state, *, invalidate_results=False, refresh_dis
 
 ### `capture_session_state`
 
-[Source](../src/Icescopy.py#L5875)
+[Source](../src/Icescopy.py#L5877)
 
 ```python
 def capture_session_state(self):
@@ -79,7 +79,7 @@ def capture_session_state(self):
 
 ### `restore_session_state`
 
-[Source](../src/Icescopy.py#L6491)
+[Source](../src/Icescopy.py#L6493)
 
 ```python
 def restore_session_state(self, state, preserve_active_tool=False, *, restore_inp_analysis=True):
@@ -192,7 +192,7 @@ def navigate_to_freeze_event(self, direction):
 
 ### `update_freeze_event_button_appearance`
 
-[Source](../src/Icescopy.py#L11270)
+[Source](../src/Icescopy.py#L11285)
 
 ```python
 def update_freeze_event_button_appearance(self):
@@ -200,7 +200,7 @@ def update_freeze_event_button_appearance(self):
 
 ### `open_session_file_path`
 
-[Source](../src/Icescopy.py#L9374)
+[Source](../src/Icescopy.py#L9376)
 
 ```python
 def open_session_file_path(self, file_path, *, next_action_label='opening another session'):
@@ -208,7 +208,7 @@ def open_session_file_path(self, file_path, *, next_action_label='opening anothe
 
 ### `persist_session_to_path`
 
-[Source](../src/Icescopy.py#L9655)
+[Source](../src/Icescopy.py#L9657)
 
 ```python
 def persist_session_to_path(self, file_path, *, show_errors=True):
@@ -216,7 +216,7 @@ def persist_session_to_path(self, file_path, *, show_errors=True):
 
 ### `push_cell_history`
 
-[Source](../src/Icescopy.py#L7107)
+[Source](../src/Icescopy.py#L7109)
 
 ```python
 def push_cell_history(self, text, before_state, include_analysis=False):
@@ -224,7 +224,7 @@ def push_cell_history(self, text, before_state, include_analysis=False):
 
 ### `closeEvent`
 
-[Source](../src/Icescopy.py#L11453)
+[Source](../src/Icescopy.py#L11468)
 
 ```python
 def closeEvent(self, event):

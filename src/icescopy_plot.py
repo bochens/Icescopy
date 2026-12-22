@@ -411,6 +411,7 @@ class GrayscalePlotWidget(QWidget):
         self.plot_item.clear()
         self.convolution_view_box.clear()
         self.proposal_item = None
+        self.brightness_guides = []
         self.proposals = {}
         self.threshold_line = None
         self._remove_current_frame_line()
@@ -935,6 +936,21 @@ class GrayscalePlotWidget(QWidget):
                 self._sync_current_frame_position()
         finally:
             self.plot_widget.setUpdatesEnabled(True)
+
+    def set_brightness_guides(self, event, color):
+        """Overlay the selected cell's peak and brightness levels on its mean trace."""
+        for guide in getattr(self, "brightness_guides", ()):
+            self.plot_item.removeItem(guide)
+        self.brightness_guides = []
+        if event:
+            neutral = pg.mkPen(self.palette().text().color(), style=Qt.DotLine)
+            self.brightness_guides.append(pg.InfiniteLine(pos=event["peak"], angle=90, pen=neutral))
+            if "threshold" in event:
+                for key in ("liquid", "frozen", "threshold"):
+                    pen = pg.mkPen(color, style=Qt.DashLine) if key == "threshold" else neutral
+                    self.brightness_guides.append(pg.InfiniteLine(pos=event[key], angle=0, pen=pen))
+        for guide in self.brightness_guides:
+            self.plot_item.addItem(guide, ignoreBounds=True)
 
     def set_proposed_marks(self, proposals, color):
         """Only draw proposed marks for cells plotted in the current selection."""

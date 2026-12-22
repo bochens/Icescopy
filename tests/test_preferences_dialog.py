@@ -164,23 +164,25 @@ class PreferencesDialogTests(unittest.TestCase):
 
     def test_grayscale_refinement_defaults_round_trip_and_reset(self):
         dialog = self.dialog(4)
-        self.assertEqual(dialog.onset_mode_field.currentText(), "Automatic")
+        self.assertEqual(dialog.onset_mode_field.currentText(), "Peak")
+        self.assertEqual(dialog.onset_mode_field.count(), 2)
         self.assertFalse(dialog.onset_percent_field.isVisible())
-        dialog.set_onset_mode("relative")
+        dialog.set_onset_mode("total")
         self.assertTrue(dialog.onset_percent_field.isVisible())
-        dialog.onset_percent_field.setValue(25)
+        self.assertEqual(dialog.onset_percent_field.value(), 25)
+        dialog.onset_percent_field.setValue(35)
         dialog.save_preferences()
         reopened = self.dialog(4)
-        self.assertEqual(reopened.onset_mode_field.currentData(), "relative")
-        self.assertEqual(reopened.onset_percent_field.value(), 25)
+        self.assertEqual(reopened.onset_mode_field.currentData(), "total")
+        self.assertEqual(reopened.onset_percent_field.value(), 35)
         reopened.set_onset_mode("off")
         self.assertFalse(reopened.onset_percent_field.isVisible())
         reopened.save_preferences()
         off = self.dialog(4)
         self.assertEqual(off.onset_mode_field.currentData(), "off")
         off.reset_finder_button.click()
-        self.assertEqual(off.onset_mode_field.currentData(), "auto")
-        self.assertEqual(off.onset_percent_field.value(), 50)
+        self.assertEqual(off.onset_mode_field.currentData(), "off")
+        self.assertEqual(off.onset_percent_field.value(), 25)
 
     def test_one_background_pass_previews_all_cells_and_keeps_manual_marks(self):
         reads = []

@@ -405,6 +405,8 @@ class Image_analysis_thread(QThread):
         optical_settings=None,
         onset_mode=DEFAULT_ONSET_MODE,
         onset_percent=DEFAULT_ONSET_PERCENT,
+        acquisition_times=None,
+        cycle_ids=None,
     ):
         super().__init__()
         self.filePath   = filePath
@@ -430,6 +432,9 @@ class Image_analysis_thread(QThread):
         self.freeze_finder_detect_brightening = bool(freeze_finder_detect_brightening)
         self.onset_mode = onset_mode
         self.onset_percent = onset_percent
+        self.acquisition_times = acquisition_times
+        self.cycle_ids = cycle_ids
+        self.brightness_events = {}
         self.video_grayscale_mode = normalize_video_grayscale_mode(video_grayscale_mode)
         self.analysis_frame_ranges = list(analysis_frame_ranges or [])
         self.optical_settings = optical_settings
@@ -510,8 +515,10 @@ class Image_analysis_thread(QThread):
                 "onset_mode": self.onset_mode,
             },
         }
-        if optical is None and self.onset_mode == "relative":
+        if optical is None and self.onset_mode in ("relative", "total"):
             self.analysis_finder["parameters"]["onset_percent"] = self.onset_percent
+        if optical is None and self.onset_mode == "total":
+            self.analysis_finder["brightness"] = self.brightness_events
         scores = []
         starts = {start for start, _ in analysis_frame_ranges}
         trackers = None
@@ -670,7 +677,6 @@ class Image_analysis_thread(QThread):
                     the_file.write("\n")
         timing["file_write_seconds"] = perf_counter() - file_write_start
 
-        image_datetime_array = np.array([""] * len(file_name_list), dtype=object)
         image_grayscale_data = np.array(gss_table, dtype=float)
         freeze_finder_start = perf_counter()
         self.freeze_result_rows = []
@@ -698,13 +704,16 @@ class Image_analysis_thread(QThread):
                                 f"cell_{cell_id}", str(frame_index_list[pos]), file_name_list[pos],
                             ])
                     continue
+                indexes = frame_index_list[first_position:last_position + 1]
                 segment_rows, _ = compute_freeze_result_rows(
                     file_name_list[first_position:last_position + 1],
-                    image_datetime_array[first_position:last_position + 1],
+                    None if self.acquisition_times is None else np.asarray(self.acquisition_times)[indexes],
                     image_grayscale_data[first_position:last_position + 1],
                     **self.analysis_finder["parameters"],
                     cell_ids=ordered_cell_ids,
-                    frame_indexes=frame_index_list[first_position:last_position + 1],
+                    frame_indexes=indexes,
+                    cycle_ids=None if self.cycle_ids is None else [self.cycle_ids[i] for i in indexes],
+                    brightness_events=self.analysis_finder.get("brightness"),
                 )
                 self.freeze_result_rows.extend(segment_rows)
         timing["freeze_finder_seconds"] = perf_counter() - freeze_finder_start

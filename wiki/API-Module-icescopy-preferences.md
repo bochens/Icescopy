@@ -11,7 +11,7 @@ The bundled preferences.xml supplies defaults. The keys in `FINDER_METHODS` and 
 
 ### `read_preference_values`
 
-[Source](../src/icescopy_preferences.py#L25)
+[Source](../src/icescopy_preferences.py#L24)
 
 ```python
 def read_preference_values(path):
