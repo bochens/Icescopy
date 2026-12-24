@@ -4,7 +4,7 @@ Icescopy sends its Freeze Count Timeseries to a separately installed **INP toolk
 
 ## Open the analysis
 
-Install [INP-toolkit 0.4.6](https://github.com/bochens/inptk/releases/tag/v0.4.6) for Icescopy 2.7.0.
+Install [INP-toolkit 0.4.6](https://github.com/bochens/inptk/releases/tag/v0.4.6) for Icescopy 2.7.1.
 
 In **Preferences → INP toolkit client**, browse to the executable, choose **Test connection**, then save. The client requires CLI protocol **2**, saved format **4**, and support for in-memory import and result references. Update INP toolkit if the connection test reports missing capabilities.
 

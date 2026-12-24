@@ -1,6 +1,6 @@
 # Output Reference
 
-**File → Output Results** exports the result tables currently held in the session. This reference covers the rows, columns and missing values in Icescopy 2.7.0 CSV exports. For the save/export procedure, see [Sessions, Export, and Preferences](Sessions-Export-and-Preferences.md).
+**File → Output Results** exports the result tables currently held in the session. This reference covers the rows, columns and missing values in Icescopy 2.7.1 CSV exports. For the save/export procedure, see [Sessions, Export, and Preferences](Sessions-Export-and-Preferences.md).
 
 ## Choose the table for the question
 

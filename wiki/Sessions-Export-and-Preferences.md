@@ -19,7 +19,7 @@ Use **File → Edit Session Metadata...** to edit the project, user, institution
 | --- | --- |
 | Image/video paths, source description, frame order, and current frame | Original images and videos |
 | Cell IDs, geometry, sample assignments, and keyframes | Original temperature and calibration files |
-| Analysis start/end markers, freeze events and detector settings from completed runs in 2.7.0 | Defaults in Preferences and unapplied tuning changes |
+| Analysis start/end markers, freeze events and detector settings from completed runs in 2.7.1 | Defaults in Preferences and unapplied tuning changes |
 | Sample values and that session's field definitions | User-interface defaults in your account's Preferences |
 | Image-edit state and cell/grid tool settings | External CSV exports |
 | Available measurement, event, and count tables | External analysis scripts or calculations |

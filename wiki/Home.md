@@ -2,7 +2,7 @@
 
 Icescopy turns images or videos of freezing experiments into reviewed freeze events and temperature-aligned count tables. Use this documentation to learn the workflow, find a control, understand the output, or contribute to the application.
 
-This guide covers **Icescopy 2.7.0** for Windows and macOS. See [Installation and Setup](Installation-and-Setup.md) for downloads or the [README](../README.md) for a visual tour.
+This guide covers **Icescopy 2.7.1** for Windows and macOS. See [Installation and Setup](Installation-and-Setup.md) for downloads or the [README](../README.md) for a visual tour.
 
 ## Start here
 
